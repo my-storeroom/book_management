@@ -27,14 +27,15 @@ export interface Conflict {
 }
 
 export type SaveResult =
-  | { ok: true; revision: string }
+  | { ok: true; revision: string; remoteChanged: boolean }
   | { ok: false; reason: 'conflict'; conflicts: Conflict[] }
   | { ok: false; reason: 'offline' | 'auth' | 'unknown'; message?: string };
 
 export interface StorageAdapter {
   readonly kind: 'sheets' | 'excel';
-  /** 初回設定または再接続（認証・ファイル選択） */
+  /** 再接続（ログイン）。保存済みの保存先にアクセスできなければ、保存先の設定を破棄する */
   connect(): Promise<void>;
+  /** 保存先（ファイル）が設定済みかどうか */
   isConnected(): boolean;
   load(): Promise<LoadResult>;
   /** 保存先の最新の版だけを軽く取得する（競合の事前検知用） */

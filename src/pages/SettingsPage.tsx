@@ -1,0 +1,147 @@
+import { useState } from 'react';
+import { useDataStore } from '../state/dataStore';
+import type { SheetFileInfo } from '../storage/google/api';
+import type { Work } from '../domain/types';
+
+function formatDateTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}年${p(d.getMonth() + 1)}月${p(d.getDate())}日 ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+export function SettingsPage() {
+  const s = useDataStore();
+  const [candidates, setCandidates] = useState<SheetFileInfo[] | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    try { await fn(); } finally { setBusy(false); }
+  };
+
+  const search = () => run(async () => {
+    try { setCandidates(await s.listSheets()); }
+    catch (e) { useDataStore.setState({ message: e instanceof Error ? e.message : '検索に失敗しました。' }); }
+  });
+
+  const addTestWork = () => {
+    const now = new Date().toISOString();
+    const work: Work = {
+      id: crypto.randomUUID(), title: `テスト作品 ${formatDateTime(now)}`, titleKana: null,
+      author: null, publisher: null, status: '不明', aliases: null, nextReleaseDate: null,
+      nextReleaseVolume: null, releaseNote: null, note: null, coverUrl: null,
+      releaseCheckedOn: null, mergedInto: null, createdAt: now, updatedAt: now, version: 1, deletedAt: null,
+    };
+    s.edit('works', [work]);
+  };
+
+  const disabled = busy || s.phase === 'loading';
+
+  return (
+    <div>
+      <h1 className="page-title">設定</h1>
+
+      <section className="panel">
+        <h2 className="panel-title">データ管理</h2>
+        <p className="panel-text">
+          保存先：
+          {s.phase === 'noTarget' && '未設定'}
+          {s.phase === 'needsAuth' && '設定済み（再接続が必要）'}
+          {s.phase === 'loading' && '読み込み中…'}
+          {s.phase === 'ready' && 'Google スプレッドシート（接続済み）'}
+          {s.phase === 'error' && '設定済み（読み込みに失敗）'}
+        </p>
+        {s.message && <p className="panel-error">{s.message}</p>}
+
+        {s.phase === 'ready' && (
+          <p className="panel-text">作品 {s.snapshot.works.length} 件 ／ 書籍 {s.snapshot.books.length} 冊</p>
+        )}
+
+        <div className="button-row">
+          {s.phase === 'noTarget' && (
+            <>
+              <button type="button" disabled={disabled} onClick={() => void run(s.createSheet)}>
+                Googleに接続して新しいシートを作る
+              </button>
+              <button type="button" disabled={disabled} onClick={() => void search()}>
+                作成済みのシートを探す
+              </button>
+            </>
+          )}
+          {(s.phase === 'needsAuth' || s.phase === 'error') && (
+            <button type="button" disabled={disabled} onClick={() => void run(s.signIn)}>
+              Googleに再接続
+            </button>
+          )}
+          {s.phase === 'ready' && (
+            <button type="button" disabled={disabled} onClick={() => void run(s.reload)}>
+              保存先から読み込み直す
+            </button>
+          )}
+          {s.phase !== 'noTarget' && (
+            <button
+              type="button"
+              className="danger"
+              disabled={disabled}
+              onClick={() => {
+                if (window.confirm('この端末の保存先の設定を解除します。スプレッドシート自体は削除されません。よろしいですか？')) {
+                  s.disconnect();
+                  setCandidates(null);
+                }
+              }}
+            >
+              保存先の設定を解除
+            </button>
+          )}
+        </div>
+
+        {candidates && (
+          <div className="candidates">
+            {candidates.length === 0 && <p className="panel-text">見つかりませんでした。新しく作成してください。</p>}
+            {candidates.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                className="candidate"
+                disabled={disabled}
+                onClick={() => void run(async () => { await s.chooseSheet(c.id); setCandidates(null); })}
+              >
+                {c.name}（最終更新 {formatDateTime(c.modifiedTime)}）を使う
+              </button>
+            ))}
+          </div>
+        )}
+
+        {s.saveStatus === 'conflict' && (
+          <div className="panel-conflict">
+            <p>他の端末で先に更新されたデータがあり、保存を止めています（{s.conflicts.length}件）。</p>
+            <button
+              type="button"
+              className="danger"
+              onClick={() => {
+                if (window.confirm('この端末の未保存の変更を破棄して、保存先の内容を読み込み直します。よろしいですか？')) {
+                  void s.discardLocalAndReload();
+                }
+              }}
+            >
+              未保存の変更を破棄して読み込み直す
+            </button>
+          </div>
+        )}
+      </section>
+
+      {s.phase === 'ready' && (
+        <section className="panel">
+          <h2 className="panel-title">動作確認（開発用・後で削除）</h2>
+          <p className="panel-text">
+            押すとテスト用の作品を1件追加し、数秒後に自動保存されます。スプレッドシートの「作品」シートに行が増えるか確認してください。
+          </p>
+          <div className="button-row">
+            <button type="button" onClick={addTestWork}>テスト用の作品を1件追加</button>
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}

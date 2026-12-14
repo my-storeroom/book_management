@@ -95,3 +95,20 @@ export const NOTIFIED_COLUMNS: readonly ColumnDef<NotifiedRow>[] = [
   { key: 'targetDate', header: '通知対象日', kind: 'text', required: true },
   { key: 'notifiedAt', header: '通知日時', kind: 'text', required: true },
 ];
+
+export const TABLES = Object.keys(SHEET_NAMES) as TableName[];
+
+export const TABLE_COLUMNS = {
+  works: WORK_COLUMNS,
+  books: BOOK_COLUMNS,
+  history: HISTORY_COLUMNS,
+  historyData: HISTORY_DATA_COLUMNS,
+  settings: SETTING_COLUMNS,
+  notified: NOTIFIED_COLUMNS,
+} as const;
+
+/** 行の主キー文字列（複合キーは \u0000 で連結） */
+export function keyOf(table: TableName, row: object): string {
+  const r = row as Record<string, unknown>;
+  return (TABLE_KEY_FIELDS[table] as readonly string[]).map((f) => String(r[f] ?? '')).join('\u0000');
+}

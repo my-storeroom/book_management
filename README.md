@@ -22,9 +22,20 @@ URLは `https://<ユーザー名>.github.io/<リポジトリ名>/#/` の形に�
 ## 構成
 
 - `src/domain/`  型・シート定義・冊数計算・巻数抽出（画面や保存先に依存しない純TypeScript）
-- `src/storage/` 保存層のインターフェース（Google Sheets / Excel の実装は今後追加）
+- `src/storage/` 保存層。`StorageAdapter` のインターフェースと、Google Sheets 実装（`google/`）
+- `src/state/`   データの状態管理（Zustand）。編集 → 1.5秒後に自動保存、保存状態の管理
 - `src/styles/`  通常のCSS（Tailwind等は使わない）
 
-## 次の作業（フェーズ1：基盤）
+## Google Sheets 連携（フェーズ1）
 
-Google Sheets 実装、自動保存と状態表示、IndexedDB（Dexie）への一時保存、競合検知。
+- 認証：Google Identity Services（トークン方式）。スコープは `drive.file`（このアプリが作ったシートだけ）。
+- 初回：設定画面で「Googleに接続して新しいシートを作る」。以降は保存先のIDをブラウザに保存し、起動時に自動で探しに行く。
+- 別の端末：設定画面の「作成済みのシートを探す」で、同じ Google アカウントのシートを選ぶ。
+- 競合検知：作品・書籍は行ごとの「版数」で判定。他の端末が先に更新した行があれば保存を止める。
+- ローカルでの動作確認：`npm run dev` → `http://localhost:5173/`（Google Cloud に登録済みの生成元）。
+
+## 次の作業
+
+- Dexie（IndexedDB）への未保存データの退避・復旧（オフライン対応）
+- 競合の解決画面（変更箇所の比較と採用の選択）
+- フェーズ2：バーコード登録

@@ -190,6 +190,7 @@ export class GoogleSheetsAdapter implements StorageAdapter {
         dataRows,
         upserts: change.upserts as unknown as Obj[],
         removeKeys: change.removeKeys,
+        bases: change.bases as unknown as Record<string, Obj | null> | undefined,
       });
       plans.set(t, plan);
       conflicts.push(...plan.conflicts);

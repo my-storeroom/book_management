@@ -27,6 +27,8 @@ export function mergePending(older: ChangeSet, newer: ChangeSet): ChangeSet {
     out[t] = {
       upserts: [...map.values()],
       removeKeys: [...new Set([...(a?.removeKeys ?? []), ...(b?.removeKeys ?? [])])],
+      // 元の行は、最初に編集した時点のものを残す
+      bases: { ...(b?.bases ?? {}), ...(a?.bases ?? {}) },
     };
   }
   return out as unknown as ChangeSet;

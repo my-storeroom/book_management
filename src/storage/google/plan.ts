@@ -25,6 +25,8 @@ export interface PlanInput {
   dataRows: readonly (readonly Cell[])[];
   upserts: readonly Obj[];
   removeKeys: readonly string[];
+  /** 編集前の行（主キー文字列 → 行）。外部の編集の検知に使う */
+  bases?: Readonly<Record<string, Obj | null>>;
 }
 
 export function isBlankRow(cells: readonly Cell[]): boolean {
@@ -33,6 +35,18 @@ export function isBlankRow(cells: readonly Cell[]): boolean {
 
 export function joinKey(obj: Obj, keyFields: readonly string[]): string {
   return keyFields.map((f) => String(obj[f] ?? '')).join('\u0000');
+}
+
+const IGNORED_FOR_CONTENT = new Set(['version', 'updatedAt']);
+
+/** 版数・更新日時を除いて、内容が同じか */
+export function sameContent(a: Obj, b: Obj): boolean {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  for (const k of keys) {
+    if (IGNORED_FOR_CONTENT.has(k)) continue;
+    if ((a[k] ?? null) !== (b[k] ?? null)) return false;
+  }
+  return true;
 }
 
 function toWritable(c: Cell | undefined): string | number {
@@ -46,11 +60,12 @@ function toWritable(c: Cell | undefined): string | number {
  *
  * 競合の判定（版数列を持つ作品・書籍のみ）：
  *  - 保存先の版数が「手元の版数 - 1」でなければ、他で更新されたとみなす
+ *  - 編集前の行（bases）と保存先の現在の内容が違えば、シートの手作業など外部で編集されたとみなす
  *  - 手元の版数・更新日時が保存先と同じなら、再送とみなして競合にしない
  *  - 保存先に行がないのに版数が2以上なら、他で完全削除されたとみなす
  */
 export function planTableSave(input: PlanInput): TablePlan {
-  const { table, columns, keyFields, headerRow, dataRows, upserts, removeKeys } = input;
+  const { table, columns, keyFields, headerRow, dataRows, upserts, removeKeys, bases } = input;
 
   const existing = new Map<string, { rowNumber: number; cells: readonly Cell[]; obj: Obj }>();
   dataRows.forEach((cells, i) => {
@@ -71,7 +86,11 @@ export function planTableSave(input: PlanInput): TablePlan {
       if (cur) {
         const remoteVersion = Number(cur.obj.version);
         const resend = remoteVersion === localVersion && cur.obj.updatedAt === u.updatedAt;
-        if (!resend && remoteVersion !== localVersion - 1) {
+        const versionBehind = remoteVersion !== localVersion - 1;
+        // 版数が変わっていなくても、元の行と内容が違えば、外部で編集されたとみなす
+        const base = bases?.[key];
+        const editedOutside = base ? !sameContent(base, cur.obj) : false;
+        if (!resend && (versionBehind || editedOutside)) {
           plan.conflicts.push({ table, key, base: null, local: u, remote: cur.obj });
           continue;
         }

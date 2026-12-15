@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useDataStore } from '../state/dataStore';
+import { CONFIRM_OWNERSHIP_KEY, readConfirmOwnership } from '../state/registerStore';
 import type { SheetFileInfo } from '../storage/google/api';
 import type { Work } from '../domain/types';
 
@@ -42,6 +43,12 @@ export function SettingsPage() {
     const stamp = new Date().toLocaleTimeString('ja-JP', { hour12: false });
     const base = latest.title.replace(/（更新 [^）]*）$/, '');
     s.edit('works', [{ ...latest, title: `${base}（更新 ${stamp}）` }]);
+  };
+
+  const confirmOwnership = s.snapshot.settings.find((x) => x.key === CONFIRM_OWNERSHIP_KEY)?.value !== 'OFF';
+  const toggleConfirmOwnership = () => {
+    const next = readConfirmOwnership() ? 'OFF' : 'ON';
+    s.edit('settings', [{ key: CONFIRM_OWNERSHIP_KEY, value: next, updatedAt: new Date().toISOString() }]);
   };
 
   const disabled = busy || s.phase === 'loading';
@@ -138,6 +145,17 @@ export function SettingsPage() {
           </div>
         )}
       </section>
+
+      {s.phase === 'ready' && (
+        <section className="panel">
+          <h2 className="panel-title">登録設定</h2>
+          <label className="check-row">
+            <input type="checkbox" checked={confirmOwnership} onChange={toggleConfirmOwnership} />
+            <span>登録済みで未所有の本を読み取ったとき、所有に変更する前に確認する</span>
+          </label>
+          <p className="panel-text">オフにすると、取得した情報に違いがない場合は、確認せずに所有へ変更します。</p>
+        </section>
+      )}
 
       {s.phase === 'ready' && (
         <section className="panel">

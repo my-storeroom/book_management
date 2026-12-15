@@ -12,9 +12,14 @@ const book = (id: string, version: number, updatedAt = 'u2') => ({
   id, workId: 'w1', title: 't2', createdAt: 'c', updatedAt, version,
 });
 
-function plan(dataRows: (string | number)[][], upserts: Record<string, unknown>[], removeKeys: string[] = []) {
+function plan(
+  dataRows: (string | number)[][],
+  upserts: Record<string, unknown>[],
+  removeKeys: string[] = [],
+  bases?: Record<string, Record<string, unknown> | null>,
+) {
   return planTableSave({
-    table: 'books', columns: bookCols, keyFields: ['id'], headerRow: header, dataRows, upserts, removeKeys,
+    table: 'books', columns: bookCols, keyFields: ['id'], headerRow: header, dataRows, upserts, removeKeys, bases,
   });
 }
 
@@ -48,6 +53,21 @@ describe('planTableSave', () => {
   it('削除は行番号の大きい順で、空行は読み飛ばす', () => {
     const p = plan([row('b1', 1), [], row('b3', 1), row('b4', 1)], [], ['b1', 'b4'].map((k) => k));
     expect(p.deleteRowNumbers).toEqual([5, 2]);
+  });
+
+  it('版数が同じでも、元の行と内容が違えば（シートの手作業の編集）競合にする', () => {
+    // 手元が読み込んだ時のタイトルは 'orig'。シート上は手作業で 't' に変わっている（版数は 1 のまま）
+    const base = { id: 'b1', workId: 'w1', title: 'orig', createdAt: 'c', updatedAt: 'u1', version: 1 };
+    const p = plan([row('b1', 1)], [book('b1', 2)], [], { b1: base });
+    expect(p.conflicts).toHaveLength(1);
+    expect(p.updates).toHaveLength(0);
+  });
+
+  it('元の行と保存先の内容が同じなら、競合にしない', () => {
+    const base = { id: 'b1', workId: 'w1', title: 't', createdAt: 'c', updatedAt: 'u1', version: 1 };
+    const p = plan([row('b1', 1)], [book('b1', 2)], [], { b1: base });
+    expect(p.conflicts).toHaveLength(0);
+    expect(p.updates).toHaveLength(1);
   });
 
   it('版数のないテーブルは競合判定をしない', () => {

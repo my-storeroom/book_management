@@ -245,11 +245,15 @@ export const useDataStore = create<DataState>()((set, get) => {
       const snapshotRows = [...(state.snapshot[table] as unknown as Row[])];
       const pendingChange = (state.pending[table] ?? { upserts: [], removeKeys: [] }) as unknown as TableChange<Row>;
       const pendingRows = [...pendingChange.upserts];
+      const bases = { ...(pendingChange.bases ?? {}) };
 
       for (const input of rows as unknown as Row[]) {
         const key = keyOf(table, input);
         const iCur = snapshotRows.findIndex((r) => keyOf(table, r) === key);
         const iPend = pendingRows.findIndex((r) => keyOf(table, r) === key);
+
+        // 最初に編集する時点の行を「元の行」として覚える（外部の編集の検知用）
+        if (iPend < 0 && versioned) bases[key] = iCur >= 0 ? snapshotRows[iCur] : null;
 
         let next: Row = input;
         if (versioned) {
@@ -266,7 +270,7 @@ export const useDataStore = create<DataState>()((set, get) => {
 
       set({
         snapshot: { ...state.snapshot, [table]: snapshotRows } as Snapshot,
-        pending: { ...state.pending, [table]: { ...pendingChange, upserts: pendingRows } } as ChangeSet,
+        pending: { ...state.pending, [table]: { ...pendingChange, upserts: pendingRows, bases } } as ChangeSet,
         saveStatus: state.saveStatus === 'conflict' ? 'conflict' : navigator.onLine ? 'dirty' : 'offline',
         message: null,
       });

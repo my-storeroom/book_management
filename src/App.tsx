@@ -2,6 +2,7 @@ import { NavLink, Outlet, Route, Routes } from 'react-router-dom';
 import { ConflictDialog } from './components/ConflictDialog';
 import { RecoveryDialog } from './components/RecoveryDialog';
 import { SaveStatusBadge } from './components/SaveStatusBadge';
+import { ScanPage } from './pages/ScanPage';
 import { SettingsPage } from './pages/SettingsPage';
 
 const NAV_ITEMS = [
@@ -45,7 +46,7 @@ export function App() {
         <Route index element={<Placeholder title="ホーム" />} />
         <Route path="works" element={<Placeholder title="作品一覧" />} />
         <Route path="works/:workId" element={<Placeholder title="作品詳細" />} />
-        <Route path="scan" element={<Placeholder title="バーコード登録" />} />
+        <Route path="scan" element={<ScanPage />} />
         <Route path="trash" element={<Placeholder title="ゴミ箱" />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="*" element={<Placeholder title="ページが見つかりません" />} />

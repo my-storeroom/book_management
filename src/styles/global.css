@@ -114,3 +114,29 @@ button.danger { background: var(--bg); color: var(--danger); border-color: var(-
 .diff-table thead th { background: var(--accent-bg); }
 .dialog-footer { margin-top: 12px; align-items: center; }
 button.secondary { background: var(--bg); color: var(--accent); }
+
+/* バーコード登録 */
+.scan-frame { position: relative; background: #1b1f24; border-radius: 6px; overflow: hidden; aspect-ratio: 4 / 3; max-height: 50vh; width: 100%; }
+.scan-frame-off { aspect-ratio: auto; height: 96px; }
+.scan-video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.scan-frame-off .scan-video { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.scan-hint { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; color: #c7ced6; font-size: 0.875rem; }
+.scan-feedback { margin: -4px 0 12px; padding: 8px 12px; border-radius: 6px; background: var(--accent-bg); color: var(--accent); font-size: 0.875rem; }
+.manual-row { display: flex; gap: 8px; }
+.manual-row input { flex: 1; min-width: 0; }
+input, select {
+  font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); width: 100%;
+}
+input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.field { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; flex: 1; min-width: 0; font-size: 0.8125rem; color: var(--text-sub); }
+.field-row { display: flex; gap: 8px; }
+.item-card { border: 1px solid var(--line); border-radius: 6px; padding: 12px; margin-bottom: 12px; }
+.item-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.item-isbn { font-size: 0.875rem; }
+.item-badge { margin: 0 0 8px; padding: 4px 8px; border-radius: 4px; background: #fff6e0; color: #7a5200; font-size: 0.8125rem; }
+.item-sources { margin: 4px 0 0; font-size: 0.75rem; color: var(--text-sub); }
+.list-footer { margin-top: 4px; }
+.panel-success { border-color: #b9dcc6; background: #f1faf4; }
+.check-row { display: flex; gap: 8px; align-items: flex-start; margin: 6px 0; font-size: 0.9375rem; }
+.check-row input { width: auto; margin-top: 4px; }
+.dup-diffs { margin: 8px 0; }

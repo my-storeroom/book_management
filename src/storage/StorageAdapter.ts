@@ -6,6 +6,11 @@ export type SaveStatus = 'saved' | 'saving' | 'dirty' | 'offline' | 'error' | 'c
 
 export interface TableChange<T> {
   upserts: T[];
+  /**
+   * 編集を始める前の行（主キー文字列 → 元の行。新規行は null）。
+   * 保存先の現在の値と比べて、版数を変えない外部の編集（シートの手作業など）を検知するために使う。
+   */
+  bases?: Record<string, T | null>;
   /** 物理削除する行の主キー（TABLE_KEY_FIELDS を '\u0000' で連結した文字列） */
   removeKeys: string[];
 }

@@ -25,10 +25,12 @@ export function applyResolution(
   const rows = [...(state.snapshot[t] as unknown as Row[])];
   const change = (state.pending[t] ?? { upserts: [], removeKeys: [] }) as unknown as TableChange<Row>;
   const upserts = change.upserts.filter((r) => keyOf(t, r) !== conflict.key);
+  const bases = { ...(change.bases ?? {}) };
   const index = rows.findIndex((r) => keyOf(t, r) === conflict.key);
   const remote = conflict.remote as Row | null;
 
   if (choice === 'remote') {
+    delete bases[conflict.key];
     if (remote) {
       if (index >= 0) rows[index] = remote;
       else rows.push(remote);
@@ -42,12 +44,13 @@ export function applyResolution(
       updatedAt: now,
     };
     upserts.push(next);
+    bases[conflict.key] = remote; // 以降は、保存先の現在の値を「元の行」として比べる
     if (index >= 0) rows[index] = next;
     else rows.push(next);
   }
 
   return {
     snapshot: { ...state.snapshot, [t]: rows } as Snapshot,
-    pending: { ...state.pending, [t]: { ...change, upserts } } as ChangeSet,
+    pending: { ...state.pending, [t]: { ...change, upserts, bases } } as ChangeSet,
   };
 }

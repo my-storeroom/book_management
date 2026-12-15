@@ -1,13 +1,20 @@
 import { create } from 'zustand';
 import { keyOf } from '../domain/schema';
 import type { Snapshot, TableName } from '../domain/types';
-import type { ChangeSet, Conflict, SaveStatus, TableChange } from '../storage/StorageAdapter';
-import { ApiError, NetworkError } from '../storage/google/api';
+import { applyChanges, isAlreadyApplied, isEmptyChange, mergePending } from '../storage/changes';
+import { ApiError, NetworkError, type SheetFileInfo } from '../storage/google/api';
 import { AuthError, preloadGis } from '../storage/google/auth';
 import { GoogleSheetsAdapter } from '../storage/google/GoogleSheetsAdapter';
-import type { SheetFileInfo } from '../storage/google/api';
+import { clearRecovery, readCache, readRecovery, writeCache, writeRecovery } from '../storage/localDb';
+import type { ChangeSet, Conflict, SaveStatus, TableChange } from '../storage/StorageAdapter';
 
 export type Phase = 'noTarget' | 'needsAuth' | 'loading' | 'ready' | 'error';
+
+/** 前回の未保存の変更（復旧候補） */
+export interface RecoveryInfo {
+  pending: ChangeSet;
+  savedAt: string;
+}
 
 const AUTOSAVE_DELAY_MS = 1500;
 const VERSIONED: readonly TableName[] = ['works', 'books'];
@@ -20,24 +27,8 @@ const emptySnapshot = (): Snapshot => ({
 
 type Row = Record<string, unknown>;
 
-function isEmptyChange(c: ChangeSet): boolean {
-  return Object.values(c).every((t) => !t || (t.upserts.length === 0 && t.removeKeys.length === 0));
-}
-
-/** older に newer を重ねる（同じ行は newer が勝つ） */
-function mergePending(older: ChangeSet, newer: ChangeSet): ChangeSet {
-  const out: Record<string, TableChange<unknown>> = {};
-  const tables = new Set([...Object.keys(older), ...Object.keys(newer)]) as Set<TableName>;
-  for (const t of tables) {
-    const a = (older[t] ?? { upserts: [], removeKeys: [] }) as unknown as TableChange<Row>;
-    const b = (newer[t] ?? { upserts: [], removeKeys: [] }) as unknown as TableChange<Row>;
-    const map = new Map<string, Row>();
-    for (const r of a.upserts) map.set(keyOf(t, r), r);
-    for (const r of b.upserts) map.set(keyOf(t, r), r);
-    out[t] = { upserts: [...map.values()], removeKeys: [...new Set([...a.removeKeys, ...b.removeKeys])] };
-  }
-  return out as ChangeSet;
-}
+const isOfflineError = (e: unknown): boolean =>
+  e instanceof NetworkError || (e instanceof AuthError && e.code === 'network');
 
 interface DataState {
   phase: Phase;
@@ -48,6 +39,7 @@ interface DataState {
   revision: string | null;
   pending: ChangeSet;
   conflicts: Conflict[];
+  recovery: RecoveryInfo | null;
 
   bootstrap(): Promise<void>;
   signIn(): Promise<void>;
@@ -59,22 +51,46 @@ interface DataState {
   disconnect(): void;
   edit<K extends TableName>(table: K, rows: Snapshot[K]): void;
   flush(): Promise<void>;
+  applyRecovery(): void;
+  discardRecovery(): void;
 }
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 let flushing = false;
+/** 保存中（送信中）の変更。失敗に備えて、復旧用の記録にも含める */
+let inflight: ChangeSet = {};
 
 export const useDataStore = create<DataState>()((set, get) => {
-  const failureMessage = (e: unknown): string => {
-    if (e instanceof AuthError || e instanceof NetworkError || e instanceof ApiError || e instanceof Error) {
-      return e.message || '処理に失敗しました。';
-    }
-    return '処理に失敗しました。';
-  };
+  const failureMessage = (e: unknown): string =>
+    e instanceof Error && e.message ? e.message : '処理に失敗しました。';
 
   const scheduleFlush = () => {
     if (saveTimer) clearTimeout(saveTimer);
     saveTimer = setTimeout(() => void get().flush(), AUTOSAVE_DELAY_MS);
+  };
+
+  /** 未保存の変更をブラウザ内に退避する（ブラウザを閉じても失われないように） */
+  const persist = () => {
+    const s = get();
+    const id = adapter.getTargetId();
+    if (!id || s.recovery) return; // 復旧の確認中は、前回の記録を上書きしない
+    void writeRecovery(id, mergePending(inflight, s.pending), s.revision);
+  };
+
+  /** 保存先に接続できないとき、前回読み込んだ内容を表示する（2-5） */
+  const loadOffline = async (): Promise<boolean> => {
+    const targetId = adapter.getTargetId();
+    if (!targetId) return false;
+    const cached = await readCache(targetId);
+    if (!cached) return false;
+    const rec = await readRecovery(targetId);
+    const pending = rec?.pending ?? {};
+    set({
+      phase: 'ready', saveStatus: 'offline', targetId, recovery: null, conflicts: [],
+      snapshot: applyChanges(cached.snapshot, pending), revision: cached.revision, pending,
+      message: '保存先に接続できません。前回読み込んだ内容を表示しています。',
+    });
+    return true;
   };
 
   const load = async (interactive: boolean): Promise<void> => {
@@ -86,15 +102,29 @@ export const useDataStore = create<DataState>()((set, get) => {
         return;
       }
       const r = await adapter.load();
+      const targetId = adapter.getTargetId();
       set({
         phase: 'ready', saveStatus: 'saved', snapshot: r.snapshot, revision: r.revision,
-        pending: {}, conflicts: [], targetId: adapter.getTargetId(),
+        pending: {}, conflicts: [], targetId, recovery: null,
       });
+      if (targetId) {
+        void writeCache(targetId, r.snapshot, r.revision);
+        // 前回の未保存の変更が残っていれば、反映するか破棄するかを確認する（2-6）
+        const rec = await readRecovery(targetId);
+        if (rec) {
+          if (isEmptyChange(rec.pending) || isAlreadyApplied(r.snapshot, rec.pending)) {
+            void clearRecovery(targetId);
+          } else {
+            set({ recovery: { pending: rec.pending, savedAt: rec.savedAt } });
+          }
+        }
+      }
     } catch (e) {
-      if (e instanceof AuthError) {
+      if (isOfflineError(e)) {
+        if (await loadOffline()) return;
+        set({ phase: 'error', saveStatus: 'offline', message: failureMessage(e) });
+      } else if (e instanceof AuthError) {
         set({ phase: 'needsAuth', message: interactive ? e.message : null });
-      } else if (e instanceof NetworkError) {
-        set({ phase: 'error', saveStatus: 'offline', message: e.message });
       } else if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
         set({ phase: 'needsAuth', message: '保存先にアクセスできません。再接続してください。' });
       } else {
@@ -112,6 +142,7 @@ export const useDataStore = create<DataState>()((set, get) => {
     revision: null,
     pending: {},
     conflicts: [],
+    recovery: null,
 
     async bootstrap() {
       void preloadGis().catch(() => undefined);
@@ -158,6 +189,9 @@ export const useDataStore = create<DataState>()((set, get) => {
 
     async discardLocalAndReload() {
       if (saveTimer) clearTimeout(saveTimer);
+      const id = adapter.getTargetId();
+      if (id) await clearRecovery(id);
+      inflight = {};
       set({ pending: {}, conflicts: [] });
       await load(false);
     },
@@ -165,14 +199,16 @@ export const useDataStore = create<DataState>()((set, get) => {
     disconnect() {
       if (saveTimer) clearTimeout(saveTimer);
       adapter.forget();
+      inflight = {};
       set({
         phase: 'noTarget', saveStatus: 'saved', message: null, targetId: null,
-        snapshot: emptySnapshot(), revision: null, pending: {}, conflicts: [],
+        snapshot: emptySnapshot(), revision: null, pending: {}, conflicts: [], recovery: null,
       });
     },
 
     edit(table, rows) {
       const state = get();
+      if (state.recovery) return; // 復旧の確認が終わるまで編集しない
       const now = new Date().toISOString();
       const versioned = VERSIONED.includes(table);
 
@@ -201,36 +237,46 @@ export const useDataStore = create<DataState>()((set, get) => {
       set({
         snapshot: { ...state.snapshot, [table]: snapshotRows } as Snapshot,
         pending: { ...state.pending, [table]: { ...pendingChange, upserts: pendingRows } } as ChangeSet,
-        saveStatus: 'dirty',
+        saveStatus: navigator.onLine ? 'dirty' : 'offline',
         message: null,
       });
+      persist();
       scheduleFlush();
     },
 
     async flush() {
       if (saveTimer) clearTimeout(saveTimer);
       const s = get();
-      if (s.phase !== 'ready' || s.saveStatus === 'conflict') return;
+      if (s.phase !== 'ready' || s.saveStatus === 'conflict' || s.recovery) return;
       if (isEmptyChange(s.pending)) {
-        set({ saveStatus: 'saved' });
+        if (s.saveStatus !== 'offline') set({ saveStatus: 'saved' });
+        return;
+      }
+      if (!navigator.onLine) {
+        set({ saveStatus: 'offline' });
         return;
       }
       if (flushing) return;
 
       flushing = true;
       const batch = s.pending;
+      inflight = batch;
       set({ pending: {}, saveStatus: 'saving', message: null });
       let result;
       try {
         result = await adapter.save(batch, s.revision ?? '');
       } finally {
         flushing = false;
+        inflight = {};
       }
 
       if (result.ok) {
-        const rest = isEmptyChange(get().pending);
-        set({ revision: result.revision, saveStatus: rest ? 'saved' : 'dirty' });
-        if (!rest) scheduleFlush();
+        const nothingLeft = isEmptyChange(get().pending);
+        set({ revision: result.revision, saveStatus: nothingLeft ? 'saved' : 'dirty', message: null });
+        persist();
+        const id = adapter.getTargetId();
+        if (id) void writeCache(id, get().snapshot, result.revision);
+        if (!nothingLeft) scheduleFlush();
         else if (result.remoteChanged) await load(false); // 他の端末の変更を取り込む
         return;
       }
@@ -247,26 +293,51 @@ export const useDataStore = create<DataState>()((set, get) => {
       } else {
         set({ pending: restored, saveStatus: 'error', message: result.message ?? '保存に失敗しました。' });
       }
+      persist();
+    },
+
+    applyRecovery() {
+      const s = get();
+      const rec = s.recovery;
+      if (!rec) return;
+      set({
+        snapshot: applyChanges(s.snapshot, rec.pending),
+        pending: mergePending(rec.pending, s.pending),
+        recovery: null,
+        saveStatus: 'dirty',
+        message: null,
+      });
+      persist();
+      scheduleFlush();
+    },
+
+    discardRecovery() {
+      const id = adapter.getTargetId();
+      if (id) void clearRecovery(id);
+      set({ recovery: null });
     },
   };
 });
 
-/** 画面を離れるときの警告、通信復旧時の再保存 */
+/** 画面を離れるときの警告、通信の復旧・切断への対応 */
 export function initDataGuards(): void {
   window.addEventListener('beforeunload', (e) => {
     const s = useDataStore.getState();
-    const unsaved = !isEmptyChange(s.pending) || s.saveStatus === 'saving';
-    if (unsaved) {
+    if (!isEmptyChange(s.pending) || s.saveStatus === 'saving') {
       e.preventDefault();
       e.returnValue = '';
     }
   });
   window.addEventListener('online', () => {
     const s = useDataStore.getState();
-    if (s.saveStatus === 'offline' || s.saveStatus === 'error') void s.flush();
+    if (s.phase !== 'ready') return;
+    if (s.saveStatus !== 'offline' && s.saveStatus !== 'error') return;
+    // 変更があれば保存、なければ保存先の最新を読み込み直す
+    if (!isEmptyChange(s.pending)) void s.flush();
+    else void s.reload();
   });
   window.addEventListener('offline', () => {
     const s = useDataStore.getState();
-    if (s.phase === 'ready' && !isEmptyChange(s.pending)) useDataStore.setState({ saveStatus: 'offline' });
+    if (s.phase === 'ready') useDataStore.setState({ saveStatus: 'offline' });
   });
 }

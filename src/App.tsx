@@ -1,4 +1,5 @@
 import { NavLink, Outlet, Route, Routes } from 'react-router-dom';
+import { ConflictDialog } from './components/ConflictDialog';
 import { RecoveryDialog } from './components/RecoveryDialog';
 import { SaveStatusBadge } from './components/SaveStatusBadge';
 import { SettingsPage } from './pages/SettingsPage';
@@ -28,6 +29,7 @@ function Layout() {
         <Outlet />
       </main>
       <RecoveryDialog />
+      <ConflictDialog />
     </div>
   );
 }

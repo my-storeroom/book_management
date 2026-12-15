@@ -102,3 +102,15 @@ button.danger { background: var(--bg); color: var(--danger); border-color: var(-
 .dialog { width: 100%; max-width: 480px; background: var(--bg); border-radius: 8px; padding: 20px; }
 .dialog-title { margin: 0 0 8px; font-size: 1.0625rem; }
 .dialog-list { margin: 4px 0 8px; padding-left: 1.25em; font-size: 0.9375rem; }
+
+/* 競合の解決 */
+.dialog-wide { max-width: 640px; max-height: 90vh; overflow-y: auto; }
+.conflict-list { display: flex; flex-direction: column; gap: 12px; margin: 12px 0; }
+.conflict-card { border: 1px solid var(--line); border-radius: 6px; padding: 12px; }
+.conflict-title { margin: 0 0 4px; font-size: 0.9375rem; }
+.table-scroll { overflow-x: auto; }
+.diff-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+.diff-table th, .diff-table td { border: 1px solid var(--line); padding: 4px 8px; text-align: left; vertical-align: top; }
+.diff-table thead th { background: var(--accent-bg); }
+.dialog-footer { margin-top: 12px; align-items: center; }
+button.secondary { background: var(--bg); color: var(--accent); }

@@ -6,6 +6,7 @@ import { ApiError, NetworkError, type SheetFileInfo } from '../storage/google/ap
 import { AuthError, preloadGis } from '../storage/google/auth';
 import { GoogleSheetsAdapter } from '../storage/google/GoogleSheetsAdapter';
 import { clearRecovery, readCache, readRecovery, writeCache, writeRecovery } from '../storage/localDb';
+import { applyResolution, type Choice } from '../storage/resolve';
 import type { ChangeSet, Conflict, SaveStatus, TableChange } from '../storage/StorageAdapter';
 
 export type Phase = 'noTarget' | 'needsAuth' | 'loading' | 'ready' | 'error';
@@ -40,6 +41,7 @@ interface DataState {
   pending: ChangeSet;
   conflicts: Conflict[];
   recovery: RecoveryInfo | null;
+  conflictDialogOpen: boolean;
 
   bootstrap(): Promise<void>;
   signIn(): Promise<void>;
@@ -53,6 +55,10 @@ interface DataState {
   flush(): Promise<void>;
   applyRecovery(): void;
   discardRecovery(): void;
+  openConflicts(): void;
+  closeConflicts(): void;
+  resolveConflict(conflict: Conflict, choice: Choice): void;
+  resolveAll(choice: Choice): void;
 }
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -86,7 +92,7 @@ export const useDataStore = create<DataState>()((set, get) => {
     const rec = await readRecovery(targetId);
     const pending = rec?.pending ?? {};
     set({
-      phase: 'ready', saveStatus: 'offline', targetId, recovery: null, conflicts: [],
+      phase: 'ready', saveStatus: 'offline', targetId, recovery: null, conflicts: [], conflictDialogOpen: false,
       snapshot: applyChanges(cached.snapshot, pending), revision: cached.revision, pending,
       message: '保存先に接続できません。前回読み込んだ内容を表示しています。',
     });
@@ -105,7 +111,7 @@ export const useDataStore = create<DataState>()((set, get) => {
       const targetId = adapter.getTargetId();
       set({
         phase: 'ready', saveStatus: 'saved', snapshot: r.snapshot, revision: r.revision,
-        pending: {}, conflicts: [], targetId, recovery: null,
+        pending: {}, conflicts: [], targetId, recovery: null, conflictDialogOpen: false,
       });
       if (targetId) {
         void writeCache(targetId, r.snapshot, r.revision);
@@ -133,6 +139,28 @@ export const useDataStore = create<DataState>()((set, get) => {
     }
   };
 
+  /** 競合の解決を反映する。すべて解決したら保存を再開する */
+  const resolveMany = (targets: Conflict[], choice: Choice) => {
+    const s = get();
+    const now = new Date().toISOString();
+    let next = { snapshot: s.snapshot, pending: s.pending };
+    for (const c of targets) next = applyResolution(next, c, choice, now);
+    const remaining = s.conflicts.filter((c) => !targets.some((t) => t.table === c.table && t.key === c.key));
+    const resolved = remaining.length === 0;
+    set({
+      snapshot: next.snapshot,
+      pending: next.pending,
+      conflicts: remaining,
+      conflictDialogOpen: !resolved,
+      saveStatus: resolved ? (isEmptyChange(next.pending) ? 'saved' : 'dirty') : 'conflict',
+      message: resolved ? null : s.message,
+    });
+    persist();
+    if (!resolved) return;
+    if (isEmptyChange(next.pending)) void load(false); // 保存先の最新を取り込む
+    else scheduleFlush();
+  };
+
   return {
     phase: adapter.isConnected() ? 'needsAuth' : 'noTarget',
     saveStatus: 'saved',
@@ -143,6 +171,7 @@ export const useDataStore = create<DataState>()((set, get) => {
     pending: {},
     conflicts: [],
     recovery: null,
+    conflictDialogOpen: false,
 
     async bootstrap() {
       void preloadGis().catch(() => undefined);
@@ -192,7 +221,7 @@ export const useDataStore = create<DataState>()((set, get) => {
       const id = adapter.getTargetId();
       if (id) await clearRecovery(id);
       inflight = {};
-      set({ pending: {}, conflicts: [] });
+      set({ pending: {}, conflicts: [], conflictDialogOpen: false });
       await load(false);
     },
 
@@ -203,6 +232,7 @@ export const useDataStore = create<DataState>()((set, get) => {
       set({
         phase: 'noTarget', saveStatus: 'saved', message: null, targetId: null,
         snapshot: emptySnapshot(), revision: null, pending: {}, conflicts: [], recovery: null,
+        conflictDialogOpen: false,
       });
     },
 
@@ -237,7 +267,7 @@ export const useDataStore = create<DataState>()((set, get) => {
       set({
         snapshot: { ...state.snapshot, [table]: snapshotRows } as Snapshot,
         pending: { ...state.pending, [table]: { ...pendingChange, upserts: pendingRows } } as ChangeSet,
-        saveStatus: navigator.onLine ? 'dirty' : 'offline',
+        saveStatus: state.saveStatus === 'conflict' ? 'conflict' : navigator.onLine ? 'dirty' : 'offline',
         message: null,
       });
       persist();
@@ -284,7 +314,7 @@ export const useDataStore = create<DataState>()((set, get) => {
       // 失敗：送れなかった変更を戻す（保存中に増えた変更とは重ねる）
       const restored = mergePending(batch, get().pending);
       if (result.reason === 'conflict') {
-        set({ pending: restored, conflicts: result.conflicts, saveStatus: 'conflict',
+        set({ pending: restored, conflicts: result.conflicts, saveStatus: 'conflict', conflictDialogOpen: true,
           message: '他の端末で先に変更されたデータがあります。' });
       } else if (result.reason === 'offline') {
         set({ pending: restored, saveStatus: 'offline', message: result.message ?? null });
@@ -315,6 +345,22 @@ export const useDataStore = create<DataState>()((set, get) => {
       const id = adapter.getTargetId();
       if (id) void clearRecovery(id);
       set({ recovery: null });
+    },
+
+    openConflicts() {
+      if (get().conflicts.length > 0) set({ conflictDialogOpen: true });
+    },
+
+    closeConflicts() {
+      set({ conflictDialogOpen: false });
+    },
+
+    resolveConflict(conflict, choice) {
+      resolveMany([conflict], choice);
+    },
+
+    resolveAll(choice) {
+      resolveMany(get().conflicts, choice);
     },
   };
 });

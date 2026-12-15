@@ -13,6 +13,7 @@ export function SaveStatusBadge() {
   const phase = useDataStore((s) => s.phase);
   const saveStatus = useDataStore((s) => s.saveStatus);
   const flush = useDataStore((s) => s.flush);
+  const openConflicts = useDataStore((s) => s.openConflicts);
 
   let label: string;
   let tone: string = saveStatus;
@@ -26,6 +27,9 @@ export function SaveStatusBadge() {
   return (
     <div className={`status-badge status-${tone}`} role="status">
       <span>{label}</span>
+      {phase === 'ready' && saveStatus === 'conflict' && (
+        <button type="button" className="link-button" onClick={openConflicts}>内容を確認</button>
+      )}
       {canRetry && (
         <button type="button" className="link-button" onClick={() => void flush()}>再試行</button>
       )}

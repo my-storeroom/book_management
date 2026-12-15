@@ -36,6 +36,14 @@ export function SettingsPage() {
     s.edit('works', [work]);
   };
 
+  const editTestWork = () => {
+    const latest = [...s.snapshot.works].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+    if (!latest) return;
+    const stamp = new Date().toLocaleTimeString('ja-JP', { hour12: false });
+    const base = latest.title.replace(/（更新 [^）]*）$/, '');
+    s.edit('works', [{ ...latest, title: `${base}（更新 ${stamp}）` }]);
+  };
+
   const disabled = busy || s.phase === 'loading';
 
   return (
@@ -135,10 +143,13 @@ export function SettingsPage() {
         <section className="panel">
           <h2 className="panel-title">動作確認（開発用・後で削除）</h2>
           <p className="panel-text">
-            押すとテスト用の作品を1件追加し、数秒後に自動保存されます。スプレッドシートの「作品」シートに行が増えるか確認してください。
+            「追加」でテスト用の作品を1件作り、「更新」で最新の作品のタイトルを書き換えます。どちらも数秒後に自動保存されます。競合の確認にも使えます。
           </p>
           <div className="button-row">
             <button type="button" onClick={addTestWork}>テスト用の作品を1件追加</button>
+            <button type="button" className="secondary" onClick={editTestWork} disabled={s.snapshot.works.length === 0}>
+              最新の作品のタイトルを更新
+            </button>
           </div>
         </section>
       )}

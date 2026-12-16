@@ -77,19 +77,30 @@ const PROVIDERS: { source: string; run: (isbn: string) => Promise<PartialInfo | 
   { source: 'Google Books', run: fromGoogleBooks },
 ];
 
-/** 複数のAPIに同時に問い合わせ、取得できた分をまとめる。1つ失敗しても止めない */
+/**
+ * まず openBD に問い合わせ、タイトル・著者・出版社がそろっていればそれで終わる。
+ * 足りない場合だけ、ほかのAPIに同時に問い合わせて補う（利用制限＝HTTP 429 を避けるため）。
+ * 1つ失敗しても止めない。
+ */
 export async function lookupIsbn(isbn: string): Promise<LookupResult> {
-  const settled = await Promise.allSettled(PROVIDERS.map((p) => p.run(isbn)));
   const tried: LookupResult['tried'] = [];
-  const parts: { source: string; info: PartialInfo | null }[] = [];
-  settled.forEach((r, i) => {
-    const source = PROVIDERS[i].source;
-    if (r.status === 'fulfilled') {
+  const infos: (PartialInfo | null)[] = PROVIDERS.map(() => null);
+
+  const run = async (index: number) => {
+    const { source, run: fetcher } = PROVIDERS[index];
+    try {
+      infos[index] = await fetcher(isbn);
       tried.push({ source, ok: true });
-      parts.push({ source, info: r.value });
-    } else {
-      tried.push({ source, ok: false, error: describeError(r.reason) });
+    } catch (e) {
+      tried.push({ source, ok: false, error: describeError(e) });
     }
-  });
+  };
+
+  await run(0);
+  const first = infos[0];
+  const complete = Boolean(first?.title && first.author && first.publisher);
+  if (!complete) await Promise.all(PROVIDERS.slice(1).map((_, i) => run(i + 1)));
+
+  const parts = PROVIDERS.map((p, i) => ({ source: p.source, info: infos[i] }));
   return { info: mergeInfo(isbn, parts), tried };
 }

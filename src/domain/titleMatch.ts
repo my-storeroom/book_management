@@ -9,6 +9,11 @@ function stripTrailingDot(s: string): string {
   return s.replace(/[.．。]+$/, '');
 }
 
+/** 全角の数字と小数点を半角にする（「３年生編５」→「3年生編5」） */
+export function halfWidthDigits(s: string): string {
+  return s.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/．/g, '.');
+}
+
 export function toHiragana(s: string): string {
   return s.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
 }

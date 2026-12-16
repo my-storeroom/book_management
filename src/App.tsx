@@ -3,6 +3,9 @@ import { ConflictDialog } from './components/ConflictDialog';
 import { RecoveryDialog } from './components/RecoveryDialog';
 import { SaveStatusBadge } from './components/SaveStatusBadge';
 import { ScanPage } from './pages/ScanPage';
+import { WorkDetailPage } from './pages/WorkDetailPage';
+import { WorkEditPage } from './pages/WorkEditPage';
+import { WorksPage } from './pages/WorksPage';
 import { SettingsPage } from './pages/SettingsPage';
 
 const NAV_ITEMS = [
@@ -44,8 +47,9 @@ export function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Placeholder title="ホーム" />} />
-        <Route path="works" element={<Placeholder title="作品一覧" />} />
-        <Route path="works/:workId" element={<Placeholder title="作品詳細" />} />
+        <Route path="works" element={<WorksPage />} />
+        <Route path="works/:workId" element={<WorkDetailPage />} />
+        <Route path="works/:workId/edit" element={<WorkEditPage />} />
         <Route path="scan" element={<ScanPage />} />
         <Route path="trash" element={<Placeholder title="ゴミ箱" />} />
         <Route path="settings" element={<SettingsPage />} />

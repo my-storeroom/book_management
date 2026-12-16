@@ -1,0 +1,149 @@
+import { countBooks } from './counts';
+import { toHiragana } from './titleMatch';
+import { WORK_STATUSES, type Snapshot, type Work, type WorkStatus } from './types';
+
+export type SortKey = 'title' | 'release' | 'author' | 'publisher' | 'owned';
+export type Dir = 'asc' | 'desc';
+
+export interface ListParams {
+  q: string;
+  sort: SortKey;
+  dir: Dir;
+  own: '' | 'unowned' | 'owned';
+  date: '' | 'set' | 'unset';
+  status: '' | WorkStatus;
+  page: number;
+}
+
+export const DEFAULT_PARAMS: ListParams = {
+  q: '', sort: 'title', dir: 'asc', own: '', date: '', status: '', page: 1,
+};
+
+const SORT_KEYS: readonly SortKey[] = ['title', 'release', 'author', 'publisher', 'owned'];
+
+export function parseParams(sp: URLSearchParams): ListParams {
+  const sort = sp.get('sort') as SortKey | null;
+  const own = sp.get('own');
+  const date = sp.get('date');
+  const status = sp.get('status');
+  const page = Number.parseInt(sp.get('page') ?? '1', 10);
+  return {
+    q: sp.get('q') ?? '',
+    sort: sort && SORT_KEYS.includes(sort) ? sort : DEFAULT_PARAMS.sort,
+    dir: sp.get('dir') === 'desc' ? 'desc' : 'asc',
+    own: own === 'unowned' || own === 'owned' ? own : '',
+    date: date === 'set' || date === 'unset' ? date : '',
+    status: status && (WORK_STATUSES as readonly string[]).includes(status) ? (status as WorkStatus) : '',
+    page: Number.isFinite(page) && page >= 1 ? page : 1,
+  };
+}
+
+/** 初期値と同じものは URL に含めない */
+export function toSearchParams(p: ListParams): URLSearchParams {
+  const sp = new URLSearchParams();
+  if (p.q) sp.set('q', p.q);
+  if (p.sort !== DEFAULT_PARAMS.sort) sp.set('sort', p.sort);
+  if (p.dir !== DEFAULT_PARAMS.dir) sp.set('dir', p.dir);
+  if (p.own) sp.set('own', p.own);
+  if (p.date) sp.set('date', p.date);
+  if (p.status) sp.set('status', p.status);
+  if (p.page > 1) sp.set('page', String(p.page));
+  return sp;
+}
+
+export interface WorkRow {
+  work: Work;
+  owned: number;
+  total: number;
+  unowned: number;
+  nextDate: string | null;
+  /** 発売予定日順の並びのグループ：1 日付あり / 2 日付未定（次回の巻数やメモあり）/ 3 予定なし / 4 完結 */
+  group: 1 | 2 | 3 | 4;
+  searchText: string;
+  titleKey: string;
+}
+
+const norm = (s: string | null | undefined): string => toHiragana((s ?? '').normalize('NFKC').toLowerCase());
+
+export function buildRows(snapshot: Snapshot, today: string): WorkRow[] {
+  const byWork = new Map<string, Snapshot['books']>();
+  for (const b of snapshot.books) {
+    if (b.deletedAt) continue;
+    const list = byWork.get(b.workId);
+    if (list) list.push(b);
+    else byWork.set(b.workId, [b]);
+  }
+
+  return snapshot.works
+    .filter((w) => !w.deletedAt && !w.mergedInto)
+    .map((work) => {
+      const c = countBooks(byWork.get(work.id) ?? [], today);
+      const nextDate = work.nextReleaseDate;
+      const group: WorkRow['group'] = nextDate
+        ? 1
+        : work.status === '完結'
+          ? 4
+          : work.nextReleaseVolume || work.releaseNote
+            ? 2
+            : 3;
+      return {
+        work, owned: c.owned, total: c.total, unowned: c.unowned, nextDate, group,
+        searchText: norm([work.title, work.titleKana, work.author, work.publisher, work.aliases].filter(Boolean).join(' ')),
+        titleKey: norm(work.titleKana ?? work.title),
+      };
+    });
+}
+
+export function filterRows(rows: readonly WorkRow[], p: ListParams): WorkRow[] {
+  const terms = norm(p.q).split(/\s+/).filter(Boolean);
+  return rows.filter((r) => {
+    if (terms.some((t) => !r.searchText.includes(t))) return false;
+    if (p.own === 'unowned' && r.unowned <= 0) return false;
+    if (p.own === 'owned' && r.owned <= 0) return false;
+    if (p.date === 'set' && !r.nextDate) return false;
+    if (p.date === 'unset' && r.nextDate) return false;
+    if (p.status && r.work.status !== p.status) return false;
+    return true;
+  });
+}
+
+const collator = new Intl.Collator('ja', { numeric: true });
+
+/** 空欄は、昇順・降順のどちらでも末尾に置く */
+function compareText(a: string, b: string, dir: Dir): number {
+  if (!a && !b) return 0;
+  if (!a) return 1;
+  if (!b) return -1;
+  const c = collator.compare(a, b);
+  return dir === 'asc' ? c : -c;
+}
+
+export function sortRows(rows: readonly WorkRow[], sort: SortKey, dir: Dir): WorkRow[] {
+  const sign = dir === 'asc' ? 1 : -1;
+  const byTitle = (a: WorkRow, b: WorkRow) => collator.compare(a.titleKey, b.titleKey);
+  const cmp = (a: WorkRow, b: WorkRow): number => {
+    switch (sort) {
+      case 'title': return sign * byTitle(a, b);
+      case 'author': return compareText(norm(a.work.author), norm(b.work.author), dir) || byTitle(a, b);
+      case 'publisher': return compareText(norm(a.work.publisher), norm(b.work.publisher), dir) || byTitle(a, b);
+      case 'owned': return sign * (a.owned - b.owned) || byTitle(a, b);
+      case 'release': {
+        if (a.group !== b.group) return sign * (a.group - b.group);
+        if (a.group === 1) return sign * (a.nextDate! < b.nextDate! ? -1 : a.nextDate! > b.nextDate! ? 1 : 0) || byTitle(a, b);
+        return byTitle(a, b);
+      }
+    }
+  };
+  return [...rows].sort(cmp);
+}
+
+export function totalPages(count: number, perPage: number): number {
+  return Math.max(1, Math.ceil(count / perPage));
+}
+
+/** 現在のページを中心に、最大5件のページ番号 */
+export function pageNumbers(current: number, last: number, span = 5): number[] {
+  const size = Math.min(span, last);
+  const start = Math.max(1, Math.min(current - Math.floor(size / 2), last - size + 1));
+  return Array.from({ length: size }, (_, i) => start + i);
+}

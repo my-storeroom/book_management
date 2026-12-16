@@ -4,7 +4,7 @@ import {
   buildRegistration, describeTarget, differences, findExistingByIsbn,
   type DraftItem, type DupDecision,
 } from '../domain/registration';
-import { resolveTitle } from '../domain/titleMatch';
+import { halfWidthDigits, resolveTitle } from '../domain/titleMatch';
 import { lookupIsbn, type LookupResult } from '../services/isbnLookup';
 import { useDataStore } from './dataStore';
 
@@ -70,7 +70,8 @@ export const useRegisterStore = create<RegisterState>()((set, get) => ({
           const works = useDataStore.getState().snapshot.works.filter((w) => !w.deletedAt && !w.mergedInto);
           const r = resolveTitle(info.title, works, info.volume);
           return {
-            ...i, tried, status: 'done', title: info.title, volumeLabel: r.volumeLabel,
+            ...i, tried, status: 'done', title: info.title,
+            volumeLabel: r.volumeLabel ? halfWidthDigits(r.volumeLabel) : null,
             releaseDate: info.releaseDate, author: info.author, publisher: info.publisher,
             coverUrl: info.coverUrl, titleKana: info.titleKana,
           };

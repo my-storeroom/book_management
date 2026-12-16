@@ -1,0 +1,121 @@
+import { useMemo, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { BookEditDialog } from '../components/BookEditDialog';
+import { OwnedCount } from '../components/OwnedCount';
+import { sortBooks, type BookSortBy } from '../domain/bookSort';
+import { countBooks } from '../domain/counts';
+import { formatDateJa, toDateString } from '../domain/date';
+import type { Book } from '../domain/types';
+import { useDataStore } from '../state/dataStore';
+
+const dash = (v: string | null | undefined) => v || '-';
+
+function OwnToggle({ book }: { book: Book }) {
+  const edit = useDataStore((s) => s.edit);
+  const owned = book.ownState === '所有';
+  const set = (value: '所有' | '未所有') => {
+    if ((book.ownState ?? '未所有') !== value) edit('books', [{ ...book, ownState: value }]); // 変更後すぐ保存（17-3）
+  };
+  return (
+    <div className="segmented" role="group" aria-label="所有状態">
+      <button type="button" className={owned ? 'seg-on' : 'seg-off'} aria-pressed={owned} onClick={() => set('所有')}>所有</button>
+      <button type="button" className={!owned ? 'seg-on' : 'seg-off'} aria-pressed={!owned} onClick={() => set('未所有')}>未所有</button>
+    </div>
+  );
+}
+
+export function WorkDetailPage() {
+  const { workId } = useParams();
+  const phase = useDataStore((s) => s.phase);
+  const snapshot = useDataStore((s) => s.snapshot);
+  const [sortBy, setSortBy] = useState<BookSortBy>('volume');
+  const [editing, setEditing] = useState<Book | null>(null);
+  const today = toDateString(new Date());
+
+  const work = snapshot.works.find((w) => w.id === workId && !w.deletedAt && !w.mergedInto);
+  const books = useMemo(
+    () => sortBooks(snapshot.books.filter((b) => b.workId === workId && !b.deletedAt), sortBy),
+    [snapshot.books, workId, sortBy],
+  );
+
+  if (phase !== 'ready') {
+    return (
+      <div>
+        <h1 className="page-title">作品詳細</h1>
+        <p className="panel-text">{phase === 'loading' ? '読み込み中…' : '保存先に接続すると、作品が表示されます。'}</p>
+        {phase !== 'loading' && <Link to="/settings">設定へ</Link>}
+      </div>
+    );
+  }
+  if (!work) {
+    return (
+      <div>
+        <h1 className="page-title">作品が見つかりません</h1>
+        <Link to="/works">作品一覧へ戻る</Link>
+      </div>
+    );
+  }
+
+  const counts = countBooks(books, today);
+
+  return (
+    <div>
+      <p className="back-link"><Link to="/works" onClick={(e) => { if (window.history.length > 1) { e.preventDefault(); window.history.back(); } }}>← 作品一覧</Link></p>
+      <div className="detail">
+        <section className="detail-info">
+          <h1 className="detail-title">{work.title}</h1>
+          <p className="detail-count">所有冊数／総冊数　<OwnedCount owned={counts.owned} total={counts.total} /></p>
+          <div className="button-row">
+            <Link to={`/works/${work.id}/edit`} className="button-link">作品情報を編集</Link>
+          </div>
+          {work.coverUrl && <img className="cover" src={work.coverUrl} alt="" onError={(e) => { e.currentTarget.style.display = 'none'; }} />}
+          <dl className="info-list">
+            <dt>ふりがな</dt><dd>{dash(work.titleKana)}</dd>
+            <dt>作者</dt><dd>{dash(work.author)}</dd>
+            <dt>出版社</dt><dd>{dash(work.publisher)}</dd>
+            <dt>ステータス</dt><dd>{work.status}</dd>
+            <dt>別名・検索キーワード</dt><dd>{dash(work.aliases?.split('|').join('、'))}</dd>
+            <dt>次回発売予定日</dt><dd>{formatDateJa(work.nextReleaseDate) ?? '発売日未定'}</dd>
+            <dt>次回発売予定の巻数・巻名</dt><dd>{dash(work.nextReleaseVolume)}</dd>
+            <dt>発売情報メモ</dt><dd className="pre">{dash(work.releaseNote)}</dd>
+            <dt>発売情報の確認日</dt><dd>{formatDateJa(work.releaseCheckedOn) ?? '-'}</dd>
+            <dt>作品メモ</dt><dd className="pre">{dash(work.note)}</dd>
+          </dl>
+        </section>
+
+        <section className="detail-books">
+          <div className="books-head">
+            <h2 className="panel-title">書籍（{books.length}冊）</h2>
+            <label className="inline-field">
+              <span>並び順</span>
+              <select value={sortBy} onChange={(e) => setSortBy(e.target.value as BookSortBy)}>
+                <option value="volume">巻数順</option>
+                <option value="release">発売日順</option>
+              </select>
+            </label>
+          </div>
+          {books.length === 0 && <p className="panel-text">書籍がありません。</p>}
+          <ul className="book-list">
+            {books.map((b) => (
+              <li key={b.id} className="book-row">
+                <div className="book-main">
+                  <span className="book-vol">{dash(b.volumeLabel)}</span>
+                  <span className="book-title">{b.title}</span>
+                  <span className="book-date">
+                    {formatDateJa(b.releaseDate) ?? '-'}
+                    {b.releaseDate && b.releaseDate > today && <span className="badge-pre">発売前</span>}
+                  </span>
+                </div>
+                <div className="book-actions">
+                  <OwnToggle book={b} />
+                  <button type="button" className="secondary" onClick={() => setEditing(b)}>編集</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+      {editing && <BookEditDialog key={editing.id} book={editing} onClose={() => setEditing(null)} />}
+    </div>
+  );
+}

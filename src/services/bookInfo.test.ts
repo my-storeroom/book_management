@@ -11,6 +11,7 @@ describe('bookInfo', () => {
 
   it('著者の役割表記を取り除く', () => {
     expect(cleanAuthor('山田太郎／著 田中花子／絵')).toBe('山田太郎、田中花子');
+    expect(cleanAuthor('暁,なつめ／著 三嶋,くろね／イラスト')).toBe('暁なつめ、三嶋くろね');
   });
 
   it('openBD の応答を読む（見つからなければ null）', () => {

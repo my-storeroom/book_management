@@ -37,13 +37,13 @@ export function normalizeDate(v: unknown): string | null {
   return `${y}-${mo.padStart(2, '0')}-${d.padStart(2, '0')}`;
 }
 
-/** '山田／著 田中／絵' → '山田、田中' */
+/** '山田／著 田中／絵' → '山田、田中'。'暁,なつめ／著' → '暁なつめ'（姓,名 の区切りのカンマは取る） */
 export function cleanAuthor(v: unknown): string | null {
   const s = str(v);
   if (!s) return null;
   const parts = s
     .split(/[\s　]+/)
-    .map((p) => p.replace(/[／/][^／/]*$/, '').trim())
+    .map((p) => p.replace(/[／/][^／/]*$/, '').replace(/[,，]/g, '').trim())
     .filter(Boolean);
   return parts.length ? [...new Set(parts)].join('、') : null;
 }

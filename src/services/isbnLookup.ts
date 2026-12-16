@@ -2,12 +2,29 @@ import { mergeInfo, parseGoogleBooks, parseOpenBd, type BookInfo, type PartialIn
 
 const TIMEOUT_MS = 8000;
 
+class HttpError extends Error {
+  readonly status: number;
+  constructor(status: number) {
+    super(`HTTP ${status}`);
+    this.status = status;
+  }
+}
+
+/** 失敗の理由を、原因の切り分けに使える短い文字列にする */
+function describeError(e: unknown): string {
+  if (e instanceof DOMException && e.name === 'AbortError') return '時間切れ';
+  if (e instanceof HttpError) return `HTTP ${e.status}`;
+  if (e instanceof TypeError) return '接続できません（ブラウザの制限の可能性）';
+  if (e instanceof SyntaxError) return '応答を解析できません';
+  return '通信エラー';
+}
+
 async function fetchText(url: string): Promise<string> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   try {
     const res = await fetch(url, { signal: ctrl.signal });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) throw new HttpError(res.status);
     return await res.text();
   } finally {
     clearTimeout(timer);
@@ -71,8 +88,7 @@ export async function lookupIsbn(isbn: string): Promise<LookupResult> {
       tried.push({ source, ok: true });
       parts.push({ source, info: r.value });
     } else {
-      const aborted = r.reason instanceof DOMException && r.reason.name === 'AbortError';
-      tried.push({ source, ok: false, error: aborted ? '時間切れ' : '通信エラー' });
+      tried.push({ source, ok: false, error: describeError(r.reason) });
     }
   });
   return { info: mergeInfo(isbn, parts), tried };

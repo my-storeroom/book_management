@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildRegistration, differences, type DraftItem } from './registration';
+import { buildRegistration, differences, workKana, type DraftItem } from './registration';
 import type { Book, Snapshot, Work } from './types';
 
 let n = 0;
@@ -74,5 +74,13 @@ describe('differences', () => {
   it('取得した情報との違いを項目で返す', () => {
     expect(differences(book({}), item({ title: 'ゆるキャン△ 1', volumeLabel: '1', releaseDate: '2020-01-01' }))).toEqual([]);
     expect(differences(book({}), item({ title: '別', volumeLabel: '一', releaseDate: '2021-01-01' }))).toEqual(['title', 'volumeLabel', 'releaseDate']);
+  });
+});
+
+describe('workKana', () => {
+  it('空白を取りひらがなにそろえる。数字を含む読みは使わない', () => {
+    expect(workKana('ヨウコソ ジツリョク')).toBe('ようこそじつりょく');
+    expect(workKana('ゆるキャン 1')).toBeNull();
+    expect(workKana(null)).toBeNull();
   });
 });

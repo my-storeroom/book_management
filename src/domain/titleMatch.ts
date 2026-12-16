@@ -1,6 +1,12 @@
 /** 作品名の照合用に正規化する（全角半角・大文字小文字・空白の違いを無視） */
 export function normalizeTitle(s: string): string {
-  return s.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+  // 末尾の「.」は書誌データの区切り（例：「作品名. 2年生編7」）なので無視する
+  return s.normalize('NFKC').toLowerCase().replace(/\s+/g, '').replace(/[.。]+$/, '');
+}
+
+/** 作品名として使うとき、末尾の区切りの「.」を取り除く */
+function stripTrailingDot(s: string): string {
+  return s.replace(/[.．。]+$/, '');
 }
 
 export function toHiragana(s: string): string {
@@ -26,6 +32,7 @@ export function looksLikeVolume(token: string): boolean {
   const t = token.normalize('NFKC');
   return (
     /^第?\d+(\.\d+)?(巻|話|号|章|集)?$/.test(t) ||
+    /^.+(編|章|部|期|巻|話)\d+(\.\d+)?$/.test(t) || // 「2年生編7」のように巻数が付いたもの
     /^(vol\.?|v|#)\s?\d+/i.test(t) ||
     /^(上|中|下|前編|後編|完結編)$/.test(t) ||
     VOLUME_WORDS.test(t)
@@ -50,7 +57,8 @@ export function resolveTitle(
 ): ResolvedTitle {
   const full = title.trim();
   const tokens = full.split(/[\s　]+/).filter(Boolean);
-  const hint = volumeHint?.trim() || null;
+  // APIの巻数は、文庫の分類記号（例：「き-05-28」）などが入ることがあるため、巻数に見えるものだけ使う
+  const hint = volumeHint && looksLikeVolume(volumeHint.trim()) ? volumeHint.trim() : null;
 
   for (let k = tokens.length; k >= 1; k--) {
     const prefix = normalizeTitle(tokens.slice(0, k).join(' '));
@@ -65,7 +73,7 @@ export function resolveTitle(
     let start = tokens.length - 1;
     while (start > 1 && looksLikeVolume(tokens[start - 1])) start -= 1;
     return {
-      workTitle: tokens.slice(0, start).join(' '),
+      workTitle: stripTrailingDot(tokens.slice(0, start).join(' ')),
       volumeLabel: tokens.slice(start).join(' '),
       matchedWorkId: null,
     };

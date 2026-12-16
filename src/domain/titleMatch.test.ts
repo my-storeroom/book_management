@@ -25,6 +25,18 @@ describe('resolveTitle', () => {
     expect(resolveTitle('不思議な本のタイトル', works)).toEqual({ workTitle: '不思議な本のタイトル', volumeLabel: null, matchedWorkId: null });
     expect(resolveTitle('ゆるキャン△1', []).workTitle).toBe('ゆるキャン△1');
   });
+  it('「作品名. 2年生編7」のような形式を、作品名と巻名に分ける', () => {
+    expect(resolveTitle('ようこそ実力至上主義の教室へ. 2年生編7', [])).toEqual({
+      workTitle: 'ようこそ実力至上主義の教室へ', volumeLabel: '2年生編7', matchedWorkId: null,
+    });
+    const works = [{ id: 'w9', title: 'ようこそ実力至上主義の教室へ', aliases: null }];
+    expect(resolveTitle('ようこそ実力至上主義の教室へ. 2年生編9.5', works)).toEqual({
+      workTitle: 'ようこそ実力至上主義の教室へ', volumeLabel: '2年生編9.5', matchedWorkId: 'w9',
+    });
+  });
+  it('巻数に見えないAPIの値（文庫の分類記号など）は使わない', () => {
+    expect(resolveTitle('葬送のフリーレン', works, 'き-05-28').volumeLabel).toBeNull();
+  });
   it('APIの巻数を、巻数・巻名の候補にする', () => {
     expect(resolveTitle('葬送のフリーレン', works, '14').volumeLabel).toBe('14');
   });

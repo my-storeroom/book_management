@@ -43,6 +43,15 @@ export interface RegistrationPlan {
   skipped: number;
 }
 
+/** 読み（五十音順の並び替え用）。数字を含むもの（巻数まで含む読み）は使わない。空白は取り、ひらがなにそろえる */
+export function workKana(kana: string | null): string | null {
+  if (!kana) return null;
+  const k = kana.normalize('NFKC');
+  if (/\d/.test(k)) return null;
+  const out = toHiragana(k).replace(/\s+/g, '');
+  return out || null;
+}
+
 const activeWorks = (snapshot: Snapshot): Work[] =>
   snapshot.works.filter((w) => !w.deletedAt && !w.mergedInto);
 
@@ -131,10 +140,9 @@ export function buildRegistration(
       const key = normalizeTitle(workTitle);
       let work = newWorkByKey.get(key);
       if (!work) {
-        const sameAsBook = normalizeTitle(item.title) === key;
         work = {
           id: newId(), title: workTitle,
-          titleKana: sameAsBook && item.titleKana ? toHiragana(item.titleKana) : null,
+          titleKana: workKana(item.titleKana),
           author: item.author, publisher: item.publisher, status: '不明',
           aliases: null, nextReleaseDate: null, nextReleaseVolume: null, releaseNote: null, note: null,
           coverUrl: item.coverUrl, releaseCheckedOn: null, mergedInto: null,

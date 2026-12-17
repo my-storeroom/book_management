@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { toDateString } from '../domain/date';
 import { WORK_STATUSES, type Work, type WorkStatus } from '../domain/types';
 import { useDataStore } from '../state/dataStore';
+import { loadListSearch } from '../state/listLocation';
 
 interface Draft {
   id: string;
@@ -94,7 +95,7 @@ export function WorkEditPage() {
     return (
       <div>
         <h1 className="page-title">作品が見つかりません</h1>
-        <Link to="/works">作品一覧へ戻る</Link>
+        <Link to={{ pathname: '/works', search: loadListSearch() }}>作品一覧へ戻る</Link>
       </div>
     );
   }

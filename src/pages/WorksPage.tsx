@@ -10,6 +10,7 @@ import {
 } from '../domain/worksView';
 import { usePerPage } from '../hooks/usePerPage';
 import { useDataStore } from '../state/dataStore';
+import { saveListSearch } from '../state/listLocation';
 
 const SORT_LABELS: Record<SortKey, string> = {
   title: '作品タイトル（五十音）', release: '発売予定日', author: '作者', publisher: '出版社', owned: '所有冊数',
@@ -53,6 +54,7 @@ export function WorksPage() {
   }, [q]);
 
   useEffect(() => { window.scrollTo(0, 0); }, [page]);
+  useEffect(() => { saveListSearch(sp.toString() ? `?${sp.toString()}` : ''); }, [sp]);
 
   const isDefault = toSearchParams({ ...params, page: 1 }).toString() === '';
   const hasFilter = params.own || params.date || params.status;

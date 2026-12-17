@@ -6,7 +6,9 @@ import { sortBooks, type BookSortBy } from '../domain/bookSort';
 import { countBooks } from '../domain/counts';
 import { formatDateJa, toDateString } from '../domain/date';
 import type { Book } from '../domain/types';
+import { SeriesImportDialog } from '../components/SeriesImportDialog';
 import { useDataStore } from '../state/dataStore';
+import { loadListSearch } from '../state/listLocation';
 
 const dash = (v: string | null | undefined) => v || '-';
 
@@ -30,6 +32,7 @@ export function WorkDetailPage() {
   const snapshot = useDataStore((s) => s.snapshot);
   const [sortBy, setSortBy] = useState<BookSortBy>('volume');
   const [editing, setEditing] = useState<Book | null>(null);
+  const [importing, setImporting] = useState(false);
   const today = toDateString(new Date());
 
   const work = snapshot.works.find((w) => w.id === workId && !w.deletedAt && !w.mergedInto);
@@ -51,7 +54,7 @@ export function WorkDetailPage() {
     return (
       <div>
         <h1 className="page-title">作品が見つかりません</h1>
-        <Link to="/works">作品一覧へ戻る</Link>
+        <Link to={{ pathname: '/works', search: loadListSearch() }}>作品一覧へ戻る</Link>
       </div>
     );
   }
@@ -60,7 +63,7 @@ export function WorkDetailPage() {
 
   return (
     <div>
-      <p className="back-link"><Link to="/works" onClick={(e) => { if (window.history.length > 1) { e.preventDefault(); window.history.back(); } }}>← 作品一覧</Link></p>
+      <p className="back-link"><Link to={{ pathname: '/works', search: loadListSearch() }}>← 作品一覧</Link></p>
       <div className="detail">
         <section className="detail-info">
           <h1 className="detail-title">{work.title}</h1>
@@ -84,6 +87,9 @@ export function WorkDetailPage() {
         </section>
 
         <section className="detail-books">
+          <div className="button-row series-row">
+            <button type="button" className="secondary" onClick={() => setImporting(true)}>刊行情報を取得して未所有の本を追加</button>
+          </div>
           <div className="books-head">
             <h2 className="panel-title">書籍（{books.length}冊）</h2>
             <label className="inline-field">
@@ -115,6 +121,7 @@ export function WorkDetailPage() {
           </ul>
         </section>
       </div>
+      {importing && <SeriesImportDialog work={work} onClose={() => setImporting(false)} />}
       {editing && <BookEditDialog key={editing.id} book={editing} onClose={() => setEditing(null)} />}
     </div>
   );

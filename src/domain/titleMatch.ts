@@ -14,6 +14,11 @@ export function halfWidthDigits(s: string): string {
   return s.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/．/g, '.');
 }
 
+/** 「2年生編 7」→「2年生編7」（編・章・部・期・巻・話のあとの数字の前の空白を取る） */
+export function compactVolumeLabel(s: string): string {
+  return s.replace(/(編|章|部|期|巻|話)\s+(\d)/g, '$1$2');
+}
+
 export function toHiragana(s: string): string {
   return s.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
 }

@@ -1,5 +1,5 @@
 import { normalizeIsbn } from './isbn';
-import { normalizeTitle, halfWidthDigits, looksLikeVolume, resolveTitle, type WorkRef } from './titleMatch';
+import { compactVolumeLabel, normalizeTitle, halfWidthDigits, looksLikeVolume, resolveTitle, type WorkRef } from './titleMatch';
 import { extractVolumeNumber } from './volume';
 import type { Book, Work } from './types';
 import { normalizeDate } from '../services/bookInfo';
@@ -80,7 +80,7 @@ export function buildCandidatesWithStats(
     const volume = item.volume ? halfWidthDigits(item.volume.trim()) : null;
     const fullTitle = volume && !item.title.includes(volume) ? `${item.title} ${volume}` : item.title;
     const r = resolveTitle(fullTitle, activeWorks, volume);
-    const label = r.volumeLabel ? halfWidthDigits(r.volumeLabel) : null;
+    const label = r.volumeLabel ? compactVolumeLabel(halfWidthDigits(r.volumeLabel)) : null;
     const plain = r.matchedWorkId === work.id && (label === null || looksLikeVolume(label));
 
     out.push({

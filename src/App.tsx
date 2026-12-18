@@ -7,6 +7,7 @@ import { WorkDetailPage } from './pages/WorkDetailPage';
 import { WorkEditPage } from './pages/WorkEditPage';
 import { WorksPage } from './pages/WorksPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { TrashPage } from './pages/TrashPage';
 
 const NAV_ITEMS = [
   { to: '/', label: 'ホーム', end: true },
@@ -51,7 +52,7 @@ export function App() {
         <Route path="works/:workId" element={<WorkDetailPage />} />
         <Route path="works/:workId/edit" element={<WorkEditPage />} />
         <Route path="scan" element={<ScanPage />} />
-        <Route path="trash" element={<Placeholder title="ゴミ箱" />} />
+        <Route path="trash" element={<TrashPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="*" element={<Placeholder title="ページが見つかりません" />} />
       </Route>

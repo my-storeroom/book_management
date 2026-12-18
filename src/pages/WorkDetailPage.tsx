@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { BookEditDialog } from '../components/BookEditDialog';
 import { OwnedCount } from '../components/OwnedCount';
 import { sortBooks, type BookSortBy } from '../domain/bookSort';
 import { countBooks } from '../domain/counts';
 import { formatDateJa, toDateString } from '../domain/date';
+import { trashWork } from '../domain/trash';
 import type { Book } from '../domain/types';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { SeriesImportDialog } from '../components/SeriesImportDialog';
 import { useDataStore } from '../state/dataStore';
 import { loadListSearch } from '../state/listLocation';
@@ -33,6 +35,10 @@ export function WorkDetailPage() {
   const [sortBy, setSortBy] = useState<BookSortBy>('volume');
   const [editing, setEditing] = useState<Book | null>(null);
   const [importing, setImporting] = useState(false);
+  const [deletingBook, setDeletingBook] = useState<Book | null>(null);
+  const [deletingWork, setDeletingWork] = useState(false);
+  const edit = useDataStore((s) => s.edit);
+  const navigate = useNavigate();
   const today = toDateString(new Date());
 
   const work = snapshot.works.find((w) => w.id === workId && !w.deletedAt && !w.mergedInto);
@@ -61,6 +67,19 @@ export function WorkDetailPage() {
 
   const counts = countBooks(books, today);
 
+  const deleteBook = () => {
+    if (!deletingBook) return;
+    edit('books', [{ ...deletingBook, deletedAt: new Date().toISOString() }]);
+    setDeletingBook(null);
+  };
+
+  const deleteWork = () => {
+    const r = trashWork(work, snapshot.books, new Date().toISOString());
+    edit('works', [r.work]);
+    if (r.books.length) edit('books', r.books);
+    navigate({ pathname: '/works', search: loadListSearch() });
+  };
+
   return (
     <div>
       <p className="back-link"><Link to={{ pathname: '/works', search: loadListSearch() }}>← 作品一覧</Link></p>
@@ -84,6 +103,9 @@ export function WorkDetailPage() {
             <dt>発売情報の確認日</dt><dd>{formatDateJa(work.releaseCheckedOn) ?? '-'}</dd>
             <dt>作品メモ</dt><dd className="pre">{dash(work.note)}</dd>
           </dl>
+          <div className="button-row danger-zone">
+            <button type="button" className="danger" onClick={() => setDeletingWork(true)}>この作品を削除</button>
+          </div>
         </section>
 
         <section className="detail-books">
@@ -115,12 +137,33 @@ export function WorkDetailPage() {
                 <div className="book-actions">
                   <OwnToggle book={b} />
                   <button type="button" className="secondary" onClick={() => setEditing(b)}>編集</button>
+                  <button type="button" className="danger" onClick={() => setDeletingBook(b)}>削除</button>
                 </div>
               </li>
             ))}
           </ul>
         </section>
       </div>
+      {deletingBook && (
+        <ConfirmDialog
+          title="書籍をゴミ箱へ移動しますか？"
+          danger
+          confirmLabel="ゴミ箱へ移動"
+          message={<p>「{deletingBook.title}」をゴミ箱へ移動します。30日以内なら、ゴミ箱から元に戻せます。</p>}
+          onConfirm={deleteBook}
+          onCancel={() => setDeletingBook(null)}
+        />
+      )}
+      {deletingWork && (
+        <ConfirmDialog
+          title="作品をゴミ箱へ移動しますか？"
+          danger
+          confirmLabel="ゴミ箱へ移動"
+          message={<p>作品「{work.title}」と、書籍{books.length}冊をゴミ箱へ移動します。30日以内なら、ゴミ箱から元に戻せます。</p>}
+          onConfirm={deleteWork}
+          onCancel={() => setDeletingWork(false)}
+        />
+      )}
       {importing && <SeriesImportDialog work={work} onClose={() => setImporting(false)} />}
       {editing && <BookEditDialog key={editing.id} book={editing} onClose={() => setEditing(null)} />}
     </div>

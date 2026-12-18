@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { keyOf } from '../domain/schema';
+import { expiredRows } from '../domain/trash';
 import type { Snapshot, TableName } from '../domain/types';
 import { applyChanges, isAlreadyApplied, isEmptyChange, mergePending } from '../storage/changes';
 import { ApiError, NetworkError, type SheetFileInfo } from '../storage/google/api';
@@ -52,6 +53,10 @@ interface DataState {
   discardLocalAndReload(): Promise<void>;
   disconnect(): void;
   edit<K extends TableName>(table: K, rows: Snapshot[K]): void;
+  /** 行を完全に削除する（ゴミ箱の完全削除・期限切れの自動削除） */
+  remove<K extends TableName>(table: K, rows: Snapshot[K]): void;
+  /** ゴミ箱に30日以上ある作品・書籍を、完全に削除する */
+  purgeExpired(): void;
   flush(): Promise<void>;
   applyRecovery(): void;
   discardRecovery(): void;
@@ -124,6 +129,7 @@ export const useDataStore = create<DataState>()((set, get) => {
             set({ recovery: { pending: rec.pending, savedAt: rec.savedAt } });
           }
         }
+        get().purgeExpired(); // ゴミ箱に30日以上あるものを完全に削除する
       }
     } catch (e) {
       if (isOfflineError(e)) {
@@ -276,6 +282,42 @@ export const useDataStore = create<DataState>()((set, get) => {
       });
       persist();
       scheduleFlush();
+    },
+
+    remove(table, rows) {
+      const state = get();
+      if (state.recovery) return;
+      const keys = new Set((rows as unknown as Row[]).map((r) => keyOf(table, r)));
+      if (keys.size === 0) return;
+
+      const snapshotRows = (state.snapshot[table] as unknown as Row[]).filter((r) => !keys.has(keyOf(table, r)));
+      const change = (state.pending[table] ?? { upserts: [], removeKeys: [] }) as unknown as TableChange<Row>;
+      const bases = { ...(change.bases ?? {}) };
+      for (const k of keys) delete bases[k];
+
+      set({
+        snapshot: { ...state.snapshot, [table]: snapshotRows } as Snapshot,
+        pending: {
+          ...state.pending,
+          [table]: {
+            upserts: change.upserts.filter((r) => !keys.has(keyOf(table, r))),
+            removeKeys: [...new Set([...change.removeKeys, ...keys])],
+            bases,
+          },
+        } as ChangeSet,
+        saveStatus: state.saveStatus === 'conflict' ? 'conflict' : navigator.onLine ? 'dirty' : 'offline',
+        message: null,
+      });
+      persist();
+      scheduleFlush();
+    },
+
+    purgeExpired() {
+      const s = get();
+      if (s.phase !== 'ready' || s.recovery || s.saveStatus === 'conflict') return;
+      const { works, books } = expiredRows(s.snapshot, new Date());
+      if (books.length > 0) get().remove('books', books as Snapshot['books']);
+      if (works.length > 0) get().remove('works', works as Snapshot['works']);
     },
 
     async flush() {

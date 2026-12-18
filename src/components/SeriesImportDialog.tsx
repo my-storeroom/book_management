@@ -90,9 +90,9 @@ export function SeriesImportDialog({ work, onClose }: { work: Work; onClose: () 
                       <label className="check-row">
                         <input type="checkbox" checked={checked.has(c.isbn)} onChange={() => toggle(c.isbn)} />
                         <span>
-                          <strong>{c.volumeLabel ?? '-'}</strong>　{c.title}
+                          <strong>{c.title}</strong>
                           <span className="series-meta">
-                            {c.publisher ? `${c.publisher}　` : ''}{c.issuedText ? `刊行 ${c.issuedText}` : ''}
+                            巻数・巻名：{c.volumeLabel ?? '-'}　{c.publisher ? `${c.publisher}　` : ''}{c.issuedText ? `刊行 ${c.issuedText}` : ''}
                             {c.note === 'duplicate' && '　※同じ巻が複数あります（別の版・重版の可能性）'}
                             {c.note === 'other' && '　※通常の巻ではない可能性があります'}
                           </span>

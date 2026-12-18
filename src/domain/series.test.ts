@@ -57,7 +57,34 @@ describe('buildCandidatesWithStats', () => {
     ];
     const { candidates, stats } = buildCandidatesWithStats(items, work, activeWorks, new Set(['9784041095430']));
     expect(candidates).toHaveLength(1);
-    expect(stats).toEqual({ total: 4, noIsbn: 1, otherTitle: 1, registered: 1 });
+    expect(stats).toEqual({ total: 4, noIsbn: 1, otherTitle: 1, registered: 1, duplicates: 0 });
+  });
+});
+
+describe('同じ巻が複数ある場合', () => {
+  const dup = [
+    raw({ volume: '5', isbnRaw: '9784041095430', issued: '2018-03', publisher: 'KADOKAWA' }),
+    raw({ volume: '5', isbnRaw: '9784065192825', issued: '2015-01', publisher: 'KADOKAWA' }),
+    raw({ volume: '5', isbnRaw: '9784003101018', issued: '2012-06', publisher: '別の出版社' }),
+  ];
+
+  it('出版社が同じもののうち、刊行年月が古い1件だけを初期選択にする', () => {
+    const { candidates, stats } = buildCandidatesWithStats(dup, { ...work, publisher: 'KADOKAWA' }, activeWorks, new Set());
+    const picked = candidates.filter((c) => c.selected);
+    expect(picked).toHaveLength(1);
+    expect(picked[0].isbn).toBe('9784065192825');
+    expect(candidates.filter((c) => c.note === 'duplicate')).toHaveLength(2);
+    expect(stats.duplicates).toBe(2);
+  });
+
+  it('出版社が分からなければ、刊行年月がいちばん古いもの', () => {
+    const { candidates } = buildCandidatesWithStats(dup, work, activeWorks, new Set());
+    expect(candidates.find((c) => c.selected)?.isbn).toBe('9784003101018');
+  });
+
+  it('巻数が違えば、重複とは扱わない', () => {
+    const items = [raw({ volume: '1', isbnRaw: '9784041095430' }), raw({ volume: '2', isbnRaw: '9784065192825' })];
+    expect(buildCandidates(items, work, activeWorks, new Set()).every((c) => c.selected)).toBe(true);
   });
 });
 

@@ -93,7 +93,8 @@ export function SeriesImportDialog({ work, onClose }: { work: Work; onClose: () 
                           <strong>{c.volumeLabel ?? '-'}</strong>　{c.title}
                           <span className="series-meta">
                             {c.publisher ? `${c.publisher}　` : ''}{c.issuedText ? `刊行 ${c.issuedText}` : ''}
-                            {!c.selected && '　※通常の巻ではない可能性があります'}
+                            {c.note === 'duplicate' && '　※同じ巻が複数あります（別の版・重版の可能性）'}
+                            {c.note === 'other' && '　※通常の巻ではない可能性があります'}
                           </span>
                         </span>
                       </label>
@@ -101,6 +102,9 @@ export function SeriesImportDialog({ work, onClose }: { work: Work; onClose: () 
                   ))}
                 </ul>
               </>
+            )}
+            {state.stats.duplicates > 0 && (
+              <p className="panel-text">同じ巻が複数ある{state.stats.duplicates}件は、刊行年月が古い版だけを選び、ほかは未選択にしています。刊行年月は版ごとの日付なので、初版の発売日とは違うことがあります。</p>
             )}
             {state.truncated && <p className="panel-text">件数が多いため、一部のみ取得しています。</p>}
             <div className="button-row">

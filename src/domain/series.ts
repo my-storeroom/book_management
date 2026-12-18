@@ -24,6 +24,8 @@ export interface SeriesCandidate {
   publisher: string | null;
   /** 初期状態で追加の対象にするか（同じ作品の通常の巻に見えるもの） */
   selected: boolean;
+  /** 未選択の理由：duplicate＝同じ巻が複数ある（別の版・重版の可能性）、other＝通常の巻ではない可能性 */
+  note: 'duplicate' | 'other' | null;
 }
 
 /**
@@ -37,11 +39,15 @@ export interface CandidateStats {
   noIsbn: number;
   otherTitle: number;
   registered: number;
+  /** 同じ巻が複数あったため、未選択にした件数 */
+  duplicates: number;
 }
+
+type WorkForSeries = Pick<Work, 'id' | 'title' | 'aliases'> & { publisher?: string | null };
 
 export function buildCandidates(
   raw: readonly RawSeriesItem[],
-  work: Pick<Work, 'id' | 'title' | 'aliases'>,
+  work: WorkForSeries,
   activeWorks: readonly WorkRef[],
   existingIsbns: ReadonlySet<string>,
 ): SeriesCandidate[] {
@@ -51,11 +57,11 @@ export function buildCandidates(
 /** 候補と、除いた件数の内訳（候補が0件のとき、理由を画面に出すため） */
 export function buildCandidatesWithStats(
   raw: readonly RawSeriesItem[],
-  work: Pick<Work, 'id' | 'title' | 'aliases'>,
+  work: WorkForSeries,
   activeWorks: readonly WorkRef[],
   existingIsbns: ReadonlySet<string>,
 ): { candidates: SeriesCandidate[]; stats: CandidateStats } {
-  const stats: CandidateStats = { total: raw.length, noIsbn: 0, otherTitle: 0, registered: 0 };
+  const stats: CandidateStats = { total: raw.length, noIsbn: 0, otherTitle: 0, registered: 0, duplicates: 0 };
   const names = [work.title, ...(work.aliases ? work.aliases.split('|') : [])].map(normalizeTitle).filter(Boolean);
   const seen = new Set<string>();
   const out: SeriesCandidate[] = [];
@@ -80,8 +86,11 @@ export function buildCandidatesWithStats(
     out.push({
       isbn, title: fullTitle, volumeLabel: label, releaseDate: normalizeDate(item.issued),
       issuedText: item.issued, author: item.author, publisher: item.publisher, selected: plain,
+      note: plain ? null : 'other',
     });
   }
+
+  markDuplicateVolumes(out, work.publisher ?? null, stats);
 
   const candidates = out.sort((a, b) => {
     const av = extractVolumeNumber(a.volumeLabel);
@@ -92,6 +101,38 @@ export function buildCandidatesWithStats(
     return a.title.localeCompare(b.title, 'ja');
   });
   return { candidates, stats };
+}
+
+/**
+ * 同じ巻（巻数が同じ）の候補が複数あるときは、1件だけを初期選択にし、ほかは未選択にする。
+ * 選ぶ基準：通常の巻に見えるもの → 作品の出版社と同じもの → 刊行年月がいちばん古いもの（初版に近い版）
+ */
+function markDuplicateVolumes(list: SeriesCandidate[], publisher: string | null, stats: CandidateStats): void {
+  const groups = new Map<number, SeriesCandidate[]>();
+  for (const c of list) {
+    const v = extractVolumeNumber(c.volumeLabel);
+    if (v === null) continue;
+    const g = groups.get(v);
+    if (g) g.push(c); else groups.set(v, [c]);
+  }
+  const pub = publisher ? normalizeTitle(publisher) : null;
+  const issuedKey = (c: SeriesCandidate) => c.issuedText ?? '9999';
+
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    const ranked = [...group].sort((a, b) => {
+      if (a.selected !== b.selected) return a.selected ? -1 : 1;
+      const ap = pub !== null && a.publisher !== null && normalizeTitle(a.publisher) === pub;
+      const bp = pub !== null && b.publisher !== null && normalizeTitle(b.publisher) === pub;
+      if (ap !== bp) return ap ? -1 : 1;
+      return issuedKey(a) < issuedKey(b) ? -1 : issuedKey(a) > issuedKey(b) ? 1 : 0;
+    });
+    for (const c of ranked.slice(1)) {
+      if (c.selected) stats.duplicates += 1;
+      c.selected = false;
+      c.note = 'duplicate';
+    }
+  }
 }
 
 /** 選んだ候補を、未所有の書籍にする */

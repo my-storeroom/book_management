@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildCandidates, candidatesToBooks, type RawSeriesItem } from './series';
+import { buildCandidates, buildCandidatesWithStats, candidatesToBooks, type RawSeriesItem } from './series';
 
 const work = { id: 'w1', title: 'この素晴らしい世界に祝福を!', aliases: null };
 const activeWorks = [{ id: 'w1', title: 'この素晴らしい世界に祝福を!', aliases: null }];
@@ -44,6 +44,20 @@ describe('buildCandidates', () => {
     const c = buildCandidates([raw({ issued: '2013-10' }), raw({ issued: '2020-05-01', isbnRaw: '9784065192825', volume: '5' })], work, activeWorks, new Set());
     expect(c.find((x) => x.issuedText === '2013-10')?.releaseDate).toBeNull();
     expect(c.find((x) => x.issuedText === '2020-05-01')?.releaseDate).toBe('2020-05-01');
+  });
+});
+
+describe('buildCandidatesWithStats', () => {
+  it('除いた件数の内訳を返す', () => {
+    const items = [
+      raw({ isbnRaw: '9784041095430' }), // 登録済み
+      raw({ isbnRaw: null, volume: '3' }), // ISBNなし
+      raw({ title: '全く別の本', isbnRaw: '9784065192825' }), // 別タイトル
+      raw({ volume: '9', isbnRaw: '9784003101018' }), // 追加できる
+    ];
+    const { candidates, stats } = buildCandidatesWithStats(items, work, activeWorks, new Set(['9784041095430']));
+    expect(candidates).toHaveLength(1);
+    expect(stats).toEqual({ total: 4, noIsbn: 1, otherTitle: 1, registered: 1 });
   });
 });
 

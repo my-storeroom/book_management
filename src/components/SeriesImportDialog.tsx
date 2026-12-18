@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { buildCandidates, candidatesToBooks, type SeriesCandidate } from '../domain/series';
+import { buildCandidatesWithStats, candidatesToBooks, type CandidateStats, type SeriesCandidate } from '../domain/series';
 import type { Work } from '../domain/types';
 import { fetchSeriesFromNdl, SeriesSearchError } from '../services/seriesSearch';
 import { useDataStore } from '../state/dataStore';
@@ -7,7 +7,7 @@ import { useDataStore } from '../state/dataStore';
 type State =
   | { status: 'loading' }
   | { status: 'error'; message: string }
-  | { status: 'ready'; candidates: SeriesCandidate[]; truncated: boolean };
+  | { status: 'ready'; candidates: SeriesCandidate[]; truncated: boolean; stats: CandidateStats };
 
 /** 国立国会図書館サーチからシリーズの刊行情報を取り、未所有の本として追加する */
 export function SeriesImportDialog({ work, onClose }: { work: Work; onClose: () => void }) {
@@ -26,9 +26,9 @@ export function SeriesImportDialog({ work, onClose }: { work: Work; onClose: () 
         const snapshot = useDataStore.getState().snapshot;
         const existing = new Set(snapshot.books.filter((b) => !b.deletedAt && b.isbn).map((b) => b.isbn as string));
         const activeWorks = snapshot.works.filter((w) => !w.deletedAt && !w.mergedInto);
-        const candidates = buildCandidates(items, work, activeWorks, existing);
+        const { candidates, stats } = buildCandidatesWithStats(items, work, activeWorks, existing);
         setChecked(new Set(candidates.filter((c) => c.selected).map((c) => c.isbn)));
-        setState({ status: 'ready', candidates, truncated });
+        setState({ status: 'ready', candidates, truncated, stats });
       } catch (e) {
         if (cancelled) return;
         setState({ status: 'error', message: e instanceof SeriesSearchError ? e.message : '刊行情報を取得できませんでした。' });
@@ -72,7 +72,12 @@ export function SeriesImportDialog({ work, onClose }: { work: Work; onClose: () 
         {state.status === 'ready' && (
           <>
             {state.candidates.length === 0 ? (
-              <p className="panel-text">追加できる本が見つかりませんでした（登録済みの本は除きます）。</p>
+              <>
+                <p className="panel-text">追加できる本が見つかりませんでした（登録済みの本は除きます）。</p>
+                <p className="item-sources">
+                  取得 {state.stats.total}件（ISBNなし {state.stats.noIsbn}件、登録済み {state.stats.registered}件、別のタイトル {state.stats.otherTitle}件を除外）
+                </p>
+              </>
             ) : (
               <>
                 <div className="button-row">

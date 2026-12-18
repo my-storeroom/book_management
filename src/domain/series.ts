@@ -32,24 +32,43 @@ export interface SeriesCandidate {
  *  - タイトルが作品名で始まるものだけ（別の作品を除く）
  *  - 作品名のあとが巻数に見えるものは初期選択、スピンオフや特装版などは未選択（あとで選べる）
  */
+export interface CandidateStats {
+  total: number;
+  noIsbn: number;
+  otherTitle: number;
+  registered: number;
+}
+
 export function buildCandidates(
   raw: readonly RawSeriesItem[],
   work: Pick<Work, 'id' | 'title' | 'aliases'>,
   activeWorks: readonly WorkRef[],
   existingIsbns: ReadonlySet<string>,
 ): SeriesCandidate[] {
+  return buildCandidatesWithStats(raw, work, activeWorks, existingIsbns).candidates;
+}
+
+/** 候補と、除いた件数の内訳（候補が0件のとき、理由を画面に出すため） */
+export function buildCandidatesWithStats(
+  raw: readonly RawSeriesItem[],
+  work: Pick<Work, 'id' | 'title' | 'aliases'>,
+  activeWorks: readonly WorkRef[],
+  existingIsbns: ReadonlySet<string>,
+): { candidates: SeriesCandidate[]; stats: CandidateStats } {
+  const stats: CandidateStats = { total: raw.length, noIsbn: 0, otherTitle: 0, registered: 0 };
   const names = [work.title, ...(work.aliases ? work.aliases.split('|') : [])].map(normalizeTitle).filter(Boolean);
   const seen = new Set<string>();
   const out: SeriesCandidate[] = [];
 
   for (const item of raw) {
     const n = item.isbnRaw ? normalizeIsbn(item.isbnRaw) : null;
-    if (!n || !n.ok) continue;
+    if (!n || !n.ok) { stats.noIsbn += 1; continue; }
     const isbn = n.isbn13;
-    if (seen.has(isbn) || existingIsbns.has(isbn)) continue;
+    if (seen.has(isbn)) continue;
+    if (existingIsbns.has(isbn)) { stats.registered += 1; seen.add(isbn); continue; }
 
     const titleKey = normalizeTitle(item.title);
-    if (!names.some((nm) => titleKey.startsWith(nm))) continue;
+    if (!names.some((nm) => titleKey.startsWith(nm))) { stats.otherTitle += 1; continue; }
     seen.add(isbn);
 
     const volume = item.volume ? halfWidthDigits(item.volume.trim()) : null;
@@ -64,7 +83,7 @@ export function buildCandidates(
     });
   }
 
-  return out.sort((a, b) => {
+  const candidates = out.sort((a, b) => {
     const av = extractVolumeNumber(a.volumeLabel);
     const bv = extractVolumeNumber(b.volumeLabel);
     if (av !== null && bv !== null) return av - bv;
@@ -72,6 +91,7 @@ export function buildCandidates(
     if (bv !== null) return 1;
     return a.title.localeCompare(b.title, 'ja');
   });
+  return { candidates, stats };
 }
 
 /** 選んだ候補を、未所有の書籍にする */

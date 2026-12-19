@@ -1,6 +1,10 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { RestoreDialog } from '../components/RestoreDialog';
+import { parseBackup, type BackupFile } from '../domain/backup';
+import { downloadBackup } from '../state/backup';
 import { useDataStore } from '../state/dataStore';
+import { readStartPage, START_PAGE_KEY, START_PAGES, type StartPage } from '../state/startPage';
 import { browserPermission, NOTIFY_KEY, notifyEnabled, type PermissionState } from '../state/notifications';
 import { CONFIRM_OWNERSHIP_KEY, readConfirmOwnership } from '../state/registerStore';
 import type { SheetFileInfo } from '../storage/google/api';
@@ -65,6 +69,22 @@ export function SettingsPage() {
   };
   const permissionText: Record<PermissionState, string> = {
     granted: '許可済み', denied: '拒否されています（ブラウザの設定で変更してください）', default: '未許可', unsupported: 'このブラウザでは使えません（アプリ内の通知になります）',
+  };
+
+  const startPage = readStartPage(s.snapshot);
+  const changeStartPage = (v: StartPage) =>
+    s.edit('settings', [{ key: START_PAGE_KEY, value: v, updatedAt: new Date().toISOString() }]);
+
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [restore, setRestore] = useState<{ backup: BackupFile; counts: { works: number; books: number } } | null>(null);
+  const [restoreError, setRestoreError] = useState<string | null>(null);
+  const pickBackup = async (file: File | undefined) => {
+    setRestoreError(null);
+    if (!file) return;
+    const parsed = parseBackup(await file.text());
+    if (parsed.ok) setRestore({ backup: parsed.backup, counts: parsed.counts });
+    else setRestoreError(parsed.message);
+    if (fileRef.current) fileRef.current.value = ''; // 同じファイルを、続けて選べるように
   };
 
   const disabled = busy || s.phase === 'loading';
@@ -168,6 +188,32 @@ export function SettingsPage() {
 
       {s.phase === 'ready' && (
         <section className="panel">
+          <h2 className="panel-title">起動時の画面</h2>
+          <label className="field">
+            <span>初期画面</span>
+            <select value={startPage} onChange={(e) => changeStartPage(e.target.value as StartPage)}>
+              {(Object.keys(START_PAGES) as StartPage[]).map((k) => <option key={k} value={k}>{START_PAGES[k].label}</option>)}
+            </select>
+          </label>
+          <p className="panel-text">保存先を読み込めたあと、この画面へ自動で移動します。読み込めていないときは、必ず設定画面から始まります。</p>
+        </section>
+      )}
+
+      {s.phase === 'ready' && (
+        <section className="panel">
+          <h2 className="panel-title">バックアップ・復元</h2>
+          <p className="panel-text">バックアップは自動では作られません。必要なときに、ここからダウンロードしてください。</p>
+          <div className="button-row">
+            <button type="button" onClick={downloadBackup}>バックアップをダウンロード</button>
+            <button type="button" className="secondary" onClick={() => fileRef.current?.click()}>バックアップから復元</button>
+          </div>
+          <input ref={fileRef} type="file" accept=".json,application/json" className="visually-hidden" onChange={(e) => void pickBackup(e.target.files?.[0])} />
+          {restoreError && <p className="panel-error">{restoreError}</p>}
+        </section>
+      )}
+
+      {s.phase === 'ready' && (
+        <section className="panel">
           <h2 className="panel-title">登録設定</h2>
           <label className="check-row">
             <input type="checkbox" checked={confirmOwnership} onChange={toggleConfirmOwnership} />
@@ -208,6 +254,7 @@ export function SettingsPage() {
           </div>
         </section>
       )}
+      {restore && <RestoreDialog backup={restore.backup} counts={restore.counts} onClose={() => setRestore(null)} />}
     </div>
   );
 }

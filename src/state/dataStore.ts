@@ -43,6 +43,8 @@ interface DataState {
   conflicts: Conflict[];
   recovery: RecoveryInfo | null;
   conflictDialogOpen: boolean;
+  /** 起動時の読み込みの試行が終わったか（初期画面の自動切り替えに使う） */
+  bootstrapped: boolean;
 
   bootstrap(): Promise<void>;
   signIn(): Promise<void>;
@@ -178,14 +180,16 @@ export const useDataStore = create<DataState>()((set, get) => {
     conflicts: [],
     recovery: null,
     conflictDialogOpen: false,
+    bootstrapped: false,
 
     async bootstrap() {
       void preloadGis().catch(() => undefined);
       if (!adapter.isConnected()) {
-        set({ phase: 'noTarget' });
+        set({ phase: 'noTarget', bootstrapped: true });
         return;
       }
       await load(false); // 画面を出さずに接続を試す。できなければ「再接続が必要」
+      set({ bootstrapped: true });
     },
 
     async signIn() {

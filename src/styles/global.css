@@ -283,3 +283,5 @@ button.danger-solid { background: var(--danger); border-color: var(--danger); co
 .menu-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px; text-align: left; background: var(--bg); color: var(--text); border: 1px solid var(--line); }
 .menu-item span { font-size: 0.8125rem; color: var(--text-sub); }
 .menu-item:hover { border-color: var(--accent); background: var(--accent-bg); }
+
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); border: 0; }

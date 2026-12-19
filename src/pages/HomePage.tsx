@@ -1,10 +1,11 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { formatDateJa, toDateString } from '../domain/date';
 import { forgottenBooks, ownershipSummary, recentBooks, releaseInfoStatus, upcomingThisMonth, type UpcomingItem } from '../domain/home';
 import { useScrollRestore } from '../hooks/useScrollRestore';
 import { useSessionFlag } from '../hooks/useSessionFlag';
 import { useDataStore } from '../state/dataStore';
+import { useInAppNotify } from '../state/notifications';
 
 const INITIAL_COUNT = 5;
 
@@ -40,6 +41,14 @@ export function HomePage() {
   const snapshot = useDataStore((s) => s.snapshot);
   const today = toDateString(new Date());
   useScrollRestore('home', phase === 'ready');
+
+  // 発売予定のお知らせが出ているときは、位置の復元より優先して、いちばん上を見せる（通知を見逃さないため）
+  const hasNotice = useInAppNotify((s) => s.lines.length > 0);
+  useEffect(() => {
+    if (!hasNotice) return;
+    const id = requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0, 0)));
+    return () => cancelAnimationFrame(id);
+  }, [hasNotice]);
 
   const upcoming = useMemo(() => upcomingThisMonth(snapshot, today), [snapshot, today]);
   const forgotten = useMemo(() => forgottenBooks(snapshot, today), [snapshot, today]);

@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { cleanAuthor, mergeInfo, normalizeDate, parseGoogleBooks, parseOpenBd } from './bookInfo';
+import { cleanAuthor, isMonthOnly, mergeInfo, normalizeDate, parseGoogleBooks, parseOpenBd } from './bookInfo';
 
 describe('bookInfo', () => {
-  it('日付を整える（日まで分からないものは null）', () => {
+  it('日付を整える（月までしか分からないものは、その月の1日。年だけ・不正な日付は null）', () => {
     expect(normalizeDate('20240401')).toBe('2024-04-01');
     expect(normalizeDate('2024-4-1')).toBe('2024-04-01');
-    expect(normalizeDate('2024-04')).toBeNull();
+    expect(normalizeDate('2024-04')).toBe('2024-04-01');
+    expect(normalizeDate('202412')).toBe('2024-12-01');
+    expect(normalizeDate('2024')).toBeNull();
+    expect(normalizeDate('2024-13')).toBeNull();
     expect(normalizeDate('')).toBeNull();
+    expect(isMonthOnly('2024-04')).toBe(true);
+    expect(isMonthOnly('2024-04-02')).toBe(false);
   });
 
   it('著者の役割表記を取り除く', () => {

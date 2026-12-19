@@ -2,7 +2,7 @@ import { normalizeIsbn } from './isbn';
 import { compactVolumeLabel, normalizeTitle, halfWidthDigits, looksLikeVolume, resolveTitle, type WorkRef } from './titleMatch';
 import { extractVolumeNumber } from './volume';
 import type { Book, Work } from './types';
-import { normalizeDate } from '../services/bookInfo';
+import { isMonthOnly, normalizeDate } from '../services/bookInfo';
 
 /** 書誌データベースから取得した1件（APIの形式に依存しない形） */
 export interface RawSeriesItem {
@@ -18,8 +18,10 @@ export interface SeriesCandidate {
   isbn: string;
   title: string;
   volumeLabel: string | null;
-  releaseDate: string | null; // 日まで分かるものだけ
+  releaseDate: string | null; // 月までしか分からない場合は、その月の1日
   issuedText: string | null; // 取得した刊行日（年月のみのこともある）
+  /** 月までしか分からず、1日として扱っているか */
+  dateIsApprox: boolean;
   author: string | null;
   publisher: string | null;
   /** 初期状態で追加の対象にするか（同じ作品の通常の巻に見えるもの） */
@@ -85,7 +87,7 @@ export function buildCandidatesWithStats(
 
     out.push({
       isbn, title: fullTitle, volumeLabel: label, releaseDate: normalizeDate(item.issued),
-      issuedText: item.issued, author: item.author, publisher: item.publisher, selected: plain,
+      issuedText: item.issued, dateIsApprox: isMonthOnly(item.issued), author: item.author, publisher: item.publisher, selected: plain,
       note: plain ? null : 'other',
     });
   }

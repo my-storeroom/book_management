@@ -1,4 +1,4 @@
-import { mergeInfo, parseGoogleBooks, parseOpenBd, type BookInfo, type PartialInfo } from './bookInfo';
+import { mergeInfo, normalizeDate, parseGoogleBooks, parseOpenBd, type BookInfo, type PartialInfo } from './bookInfo';
 
 const TIMEOUT_MS = 8000;
 
@@ -60,7 +60,7 @@ async function fromNdl(isbn: string): Promise<PartialInfo | null> {
     volume: get('dcndl:volume'),
     author: get('dc:creator')?.replace(/\s*[,，]\s*/g, '、') ?? null,
     publisher: get('dc:publisher'),
-    releaseDate: issued && /^\d{4}-\d{2}-\d{2}$/.test(issued) ? issued : null,
+    releaseDate: normalizeDate(issued),
     titleKana: get('dcndl:titleTranscription'),
   };
 }

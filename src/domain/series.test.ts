@@ -40,10 +40,10 @@ describe('buildCandidates', () => {
     expect(c.find((x) => x.isbn === '9784065192825')?.selected).toBe(false);
   });
 
-  it('日まで分からない刊行日は、発売日を空欄にする', () => {
+  it('月までしか分からない刊行日は、その月の1日として登録する', () => {
     const c = buildCandidates([raw({ issued: '2013-10' }), raw({ issued: '2020-05-01', isbnRaw: '9784065192825', volume: '5' })], work, activeWorks, new Set());
-    expect(c.find((x) => x.issuedText === '2013-10')?.releaseDate).toBeNull();
-    expect(c.find((x) => x.issuedText === '2020-05-01')?.releaseDate).toBe('2020-05-01');
+    expect(c.find((x) => x.issuedText === '2013-10')).toMatchObject({ releaseDate: '2013-10-01', dateIsApprox: true });
+    expect(c.find((x) => x.issuedText === '2020-05-01')).toMatchObject({ releaseDate: '2020-05-01', dateIsApprox: false });
   });
 });
 

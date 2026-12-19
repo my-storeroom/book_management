@@ -26,15 +26,29 @@ type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null;
 const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null);
 
-/** '20240401' / '2024-04-01' / '2024/4/1' → '2024-04-01'。年月だけなどは null */
+/**
+ * 日付を 'YYYY-MM-DD' にそろえる。
+ *   '20240401' / '2024-04-01' / '2024/4/1' → '2024-04-01'
+ *   '202404' / '2024-04' のように月までしか分からないものは、その月の1日として扱う
+ *   年だけ・不正な日付は null
+ */
 export function normalizeDate(v: unknown): string | null {
   const s = str(v);
   if (!s) return null;
-  let m = /^(\d{4})(\d{2})(\d{2})$/.exec(s);
-  if (!m) m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/.exec(s);
+  let m = /^(\d{4})(\d{2})(\d{2})$/.exec(s) ?? /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/.exec(s);
+  let day = m ? Number(m[3]) : 1;
+  if (!m) m = /^(\d{4})(\d{2})$/.exec(s) ?? /^(\d{4})[-/.](\d{1,2})$/.exec(s);
   if (!m) return null;
-  const [, y, mo, d] = m;
-  return `${y}-${mo.padStart(2, '0')}-${d.padStart(2, '0')}`;
+  const month = Number(m[2]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  day = Math.trunc(day);
+  return `${m[1]}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+/** 月までしか分からない日付か（その月の1日として扱っていることを、画面で示すために使う） */
+export function isMonthOnly(v: unknown): boolean {
+  const s = str(v);
+  return s !== null && (/^\d{6}$/.test(s) || /^\d{4}[-/.]\d{1,2}$/.test(s));
 }
 
 /** '山田／著 田中／絵' → '山田、田中'。'暁,なつめ／著' → '暁なつめ'（姓,名 の区切りのカンマは取る） */

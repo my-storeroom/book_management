@@ -8,6 +8,7 @@ import { formatDateJa, toDateString } from '../domain/date';
 import { trashWork } from '../domain/trash';
 import type { Book } from '../domain/types';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { MoveBooksDialog } from '../components/MoveBooksDialog';
 import { SeriesImportDialog } from '../components/SeriesImportDialog';
 import { useDataStore } from '../state/dataStore';
 import { loadListSearch } from '../state/listLocation';
@@ -37,6 +38,7 @@ export function WorkDetailPage() {
   const [importing, setImporting] = useState(false);
   const [deletingBook, setDeletingBook] = useState<Book | null>(null);
   const [deletingWork, setDeletingWork] = useState(false);
+  const [moving, setMoving] = useState(false);
   const edit = useDataStore((s) => s.edit);
   const navigate = useNavigate();
   const today = toDateString(new Date());
@@ -89,6 +91,11 @@ export function WorkDetailPage() {
           <p className="detail-count">所有冊数／総冊数　<OwnedCount owned={counts.owned} total={counts.total} /></p>
           <div className="button-row">
             <Link to={`/works/${work.id}/edit`} className="button-link">作品情報を編集</Link>
+          </div>
+          <div className="button-row">
+            <Link to={`/works/${work.id}/merge`} className="button-link">他の作品を統合</Link>
+            <Link to={`/works/${work.id}/split`} className="button-link">作品を分割</Link>
+            <button type="button" className="secondary" onClick={() => setMoving(true)}>書籍を移動</button>
           </div>
           {work.coverUrl && <img className="cover" src={work.coverUrl} alt="" onError={(e) => { e.currentTarget.style.display = 'none'; }} />}
           <dl className="info-list">
@@ -164,6 +171,7 @@ export function WorkDetailPage() {
           onCancel={() => setDeletingWork(false)}
         />
       )}
+      {moving && <MoveBooksDialog work={work} onClose={() => setMoving(false)} />}
       {importing && <SeriesImportDialog work={work} onClose={() => setImporting(false)} />}
       {editing && <BookEditDialog key={editing.id} book={editing} onClose={() => setEditing(null)} />}
     </div>

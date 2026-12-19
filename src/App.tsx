@@ -1,12 +1,16 @@
 import { NavLink, Outlet, Route, Routes } from 'react-router-dom';
 import { ConflictDialog } from './components/ConflictDialog';
+import { NoticeBar } from './components/NoticeBar';
 import { RecoveryDialog } from './components/RecoveryDialog';
 import { SaveStatusBadge } from './components/SaveStatusBadge';
+import { HistoryPage } from './pages/HistoryPage';
+import { MergePage } from './pages/MergePage';
 import { ScanPage } from './pages/ScanPage';
 import { WorkDetailPage } from './pages/WorkDetailPage';
 import { WorkEditPage } from './pages/WorkEditPage';
 import { WorksPage } from './pages/WorksPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { SplitPage } from './pages/SplitPage';
 import { TrashPage } from './pages/TrashPage';
 
 const NAV_ITEMS = [
@@ -31,6 +35,7 @@ function Layout() {
         <div className="statusbar">
           <SaveStatusBadge />
         </div>
+        <NoticeBar />
         <Outlet />
       </main>
       <RecoveryDialog />
@@ -51,6 +56,9 @@ export function App() {
         <Route path="works" element={<WorksPage />} />
         <Route path="works/:workId" element={<WorkDetailPage />} />
         <Route path="works/:workId/edit" element={<WorkEditPage />} />
+        <Route path="works/:workId/merge" element={<MergePage />} />
+        <Route path="works/:workId/split" element={<SplitPage />} />
+        <Route path="history" element={<HistoryPage />} />
         <Route path="scan" element={<ScanPage />} />
         <Route path="trash" element={<TrashPage />} />
         <Route path="settings" element={<SettingsPage />} />

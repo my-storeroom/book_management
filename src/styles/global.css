@@ -235,3 +235,19 @@ button.danger-solid { background: var(--danger); border-color: var(--danger); co
 @media (min-width: 640px) {
   .trash-item { flex-direction: row; justify-content: space-between; align-items: center; }
 }
+
+/* 移動・統合・分割 */
+.notice-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; padding: 8px 12px; border-radius: 6px; background: #f1faf4; border: 1px solid #b9dcc6; font-size: 0.9375rem; }
+.notice-bar span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sub-title { margin: 12px 0 4px; font-size: 0.9375rem; }
+.picker { margin-top: 6px; }
+.dup-card { border: 1px solid var(--line); border-radius: 6px; padding: 10px; margin-bottom: 10px; }
+.dup-line { margin: 0 0 4px; font-size: 0.875rem; overflow-wrap: anywhere; }
+.dup-changes { margin: 4px 0 0 1.6em; }
+.merge-list { list-style: none; margin: 8px 0 0; padding: 0; max-height: 50vh; overflow-y: auto; border-top: 1px solid var(--line); }
+.merge-item { border-bottom: 1px solid var(--line); padding: 4px 0; }
+.merge-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.merge-head .check-row { margin: 4px 0; flex: 1; min-width: 0; }
+.merge-books { list-style: none; margin: 0 0 4px 1.6em; padding: 0; }
+.merge-books .check-row { margin: 2px 0; font-size: 0.875rem; }
+.badge-kind { display: inline-block; margin-right: 8px; padding: 0 6px; border-radius: 4px; background: var(--accent-bg); color: var(--accent); font-size: 0.75rem; font-weight: 600; }

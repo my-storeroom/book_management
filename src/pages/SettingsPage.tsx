@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useDataStore } from '../state/dataStore';
 import { CONFIRM_OWNERSHIP_KEY, readConfirmOwnership } from '../state/registerStore';
 import type { SheetFileInfo } from '../storage/google/api';
@@ -126,6 +127,10 @@ export function SettingsPage() {
               </button>
             ))}
           </div>
+        )}
+
+        {s.phase === 'ready' && (
+          <p className="panel-text"><Link to="/history">操作履歴（統合・分割・移動の取り消し）</Link></p>
         )}
 
         {s.saveStatus === 'conflict' && (

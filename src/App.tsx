@@ -1,14 +1,19 @@
+import { useEffect } from 'react';
 import { NavLink, Outlet, Route, Routes } from 'react-router-dom';
 import { ConflictDialog } from './components/ConflictDialog';
 import { NoticeBar } from './components/NoticeBar';
+import { NotifyCard } from './components/NotifyCard';
 import { RecoveryDialog } from './components/RecoveryDialog';
 import { SaveStatusBadge } from './components/SaveStatusBadge';
 import { HistoryPage } from './pages/HistoryPage';
+import { HomePage } from './pages/HomePage';
 import { MergePage } from './pages/MergePage';
 import { ScanPage } from './pages/ScanPage';
 import { WorkDetailPage } from './pages/WorkDetailPage';
 import { WorkEditPage } from './pages/WorkEditPage';
 import { WorksPage } from './pages/WorksPage';
+import { useDataStore } from './state/dataStore';
+import { runNotifications } from './state/notifications';
 import { SettingsPage } from './pages/SettingsPage';
 import { SplitPage } from './pages/SplitPage';
 import { TrashPage } from './pages/TrashPage';
@@ -22,6 +27,14 @@ const NAV_ITEMS = [
 ];
 
 function Layout() {
+  const phase = useDataStore((s) => s.phase);
+  const recovery = useDataStore((s) => s.recovery);
+  const targetId = useDataStore((s) => s.targetId);
+  // アプリを開いたときに、通知する発売予定を判定する（読み込みと、復旧の確認が終わってから）
+  useEffect(() => {
+    if (phase === 'ready' && !recovery) void runNotifications();
+  }, [phase, recovery, targetId]);
+
   return (
     <div className="app">
       <nav className="nav" aria-label="メインメニュー">
@@ -36,6 +49,7 @@ function Layout() {
           <SaveStatusBadge />
         </div>
         <NoticeBar />
+        <NotifyCard />
         <Outlet />
       </main>
       <RecoveryDialog />
@@ -52,7 +66,7 @@ export function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route index element={<Placeholder title="ホーム" />} />
+        <Route index element={<HomePage />} />
         <Route path="works" element={<WorksPage />} />
         <Route path="works/:workId" element={<WorkDetailPage />} />
         <Route path="works/:workId/edit" element={<WorkEditPage />} />

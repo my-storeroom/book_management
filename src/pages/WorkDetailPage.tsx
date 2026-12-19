@@ -8,12 +8,22 @@ import { formatDateJa, toDateString } from '../domain/date';
 import { trashWork } from '../domain/trash';
 import type { Book } from '../domain/types';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { ManageMenuDialog } from '../components/ManageMenuDialog';
 import { MoveBooksDialog } from '../components/MoveBooksDialog';
 import { SeriesImportDialog } from '../components/SeriesImportDialog';
+import { useScrollRestore } from '../hooks/useScrollRestore';
 import { useDataStore } from '../state/dataStore';
 import { loadListSearch } from '../state/listLocation';
 
 const dash = (v: string | null | undefined) => v || '-';
+
+function GearIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path fill="currentColor" d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z" />
+    </svg>
+  );
+}
 
 function OwnToggle({ book }: { book: Book }) {
   const edit = useDataStore((s) => s.edit);
@@ -39,9 +49,11 @@ export function WorkDetailPage() {
   const [deletingBook, setDeletingBook] = useState<Book | null>(null);
   const [deletingWork, setDeletingWork] = useState(false);
   const [moving, setMoving] = useState(false);
+  const [menu, setMenu] = useState(false);
   const edit = useDataStore((s) => s.edit);
   const navigate = useNavigate();
   const today = toDateString(new Date());
+  useScrollRestore(`work:${workId}`, phase === 'ready');
 
   const work = snapshot.works.find((w) => w.id === workId && !w.deletedAt && !w.mergedInto);
   const books = useMemo(
@@ -87,16 +99,17 @@ export function WorkDetailPage() {
       <p className="back-link"><Link to={{ pathname: '/works', search: loadListSearch() }}>← 作品一覧</Link></p>
       <div className="detail">
         <section className="detail-info">
-          <h1 className="detail-title">{work.title}</h1>
+          <div className="detail-head">
+            <h1 className="detail-title">{work.title}</h1>
+            <button type="button" className="icon-button" aria-label="作品の整理（統合・分割・移動）" title="統合・分割・移動" onClick={() => setMenu(true)}>
+              <GearIcon />
+            </button>
+          </div>
           <p className="detail-count">所有冊数／総冊数　<OwnedCount owned={counts.owned} total={counts.total} /></p>
           <div className="button-row">
             <Link to={`/works/${work.id}/edit`} className="button-link">作品情報を編集</Link>
           </div>
-          <div className="button-row">
-            <Link to={`/works/${work.id}/merge`} className="button-link">他の作品を統合</Link>
-            <Link to={`/works/${work.id}/split`} className="button-link">作品を分割</Link>
-            <button type="button" className="secondary" onClick={() => setMoving(true)}>書籍を移動</button>
-          </div>
+
           {work.coverUrl && <img className="cover" src={work.coverUrl} alt="" onError={(e) => { e.currentTarget.style.display = 'none'; }} />}
           <dl className="info-list">
             <dt>ふりがな</dt><dd>{dash(work.titleKana)}</dd>
@@ -169,6 +182,14 @@ export function WorkDetailPage() {
           message={<p>作品「{work.title}」と、書籍{books.length}冊をゴミ箱へ移動します。30日以内なら、ゴミ箱から元に戻せます。</p>}
           onConfirm={deleteWork}
           onCancel={() => setDeletingWork(false)}
+        />
+      )}
+      {menu && (
+        <ManageMenuDialog
+          onMerge={() => navigate(`/works/${work.id}/merge`)}
+          onSplit={() => navigate(`/works/${work.id}/split`)}
+          onMove={() => { setMenu(false); setMoving(true); }}
+          onClose={() => setMenu(false)}
         />
       )}
       {moving && <MoveBooksDialog work={work} onClose={() => setMoving(false)} />}

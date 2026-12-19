@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useDataStore } from '../state/dataStore';
+import { browserPermission, NOTIFY_KEY, notifyEnabled, type PermissionState } from '../state/notifications';
 import { CONFIRM_OWNERSHIP_KEY, readConfirmOwnership } from '../state/registerStore';
 import type { SheetFileInfo } from '../storage/google/api';
 import type { Work } from '../domain/types';
@@ -50,6 +51,20 @@ export function SettingsPage() {
   const toggleConfirmOwnership = () => {
     const next = readConfirmOwnership() ? 'OFF' : 'ON';
     s.edit('settings', [{ key: CONFIRM_OWNERSHIP_KEY, value: next, updatedAt: new Date().toISOString() }]);
+  };
+
+  const [permission, setPermission] = useState<PermissionState>(browserPermission());
+  const notifyOn = s.snapshot.settings.find((x) => x.key === NOTIFY_KEY)?.value !== 'OFF';
+  const toggleNotify = () => {
+    const next = notifyEnabled() ? 'OFF' : 'ON';
+    s.edit('settings', [{ key: NOTIFY_KEY, value: next, updatedAt: new Date().toISOString() }]);
+  };
+  const askPermission = async () => {
+    if (typeof Notification === 'undefined') return;
+    setPermission((await Notification.requestPermission()) as PermissionState);
+  };
+  const permissionText: Record<PermissionState, string> = {
+    granted: '許可済み', denied: '拒否されています（ブラウザの設定で変更してください）', default: '未許可', unsupported: 'このブラウザでは使えません（アプリ内の通知になります）',
   };
 
   const disabled = busy || s.phase === 'loading';
@@ -159,6 +174,23 @@ export function SettingsPage() {
             <span>登録済みで未所有の本を読み取ったとき、所有に変更する前に確認する</span>
           </label>
           <p className="panel-text">オフにすると、取得した情報に違いがない場合は、確認せずに所有へ変更します。</p>
+        </section>
+      )}
+
+      {s.phase === 'ready' && (
+        <section className="panel">
+          <h2 className="panel-title">発売情報・通知</h2>
+          <label className="check-row">
+            <input type="checkbox" checked={notifyOn} onChange={toggleNotify} />
+            <span>発売予定の通知を受け取る（発売日の7日前・1日前・当日）</span>
+          </label>
+          <p className="panel-text">対象は、未所有の書籍と、作品の次回発売予定日です。通知は、<strong>アプリを開いたときに</strong>判定します。アプリを閉じている間は届かないので、発売日を逃さないよう、定期的に開いてください。</p>
+          <p className="panel-text">ブラウザ通知：{permissionText[permission]}</p>
+          {permission === 'default' && (
+            <div className="button-row">
+              <button type="button" className="secondary" onClick={() => void askPermission()}>ブラウザ通知を許可する</button>
+            </div>
+          )}
         </section>
       )}
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Pagination } from '../components/Pagination';
 import { OwnedCount } from '../components/OwnedCount';
@@ -9,6 +9,7 @@ import {
   type ListParams, type SortKey, type WorkRow,
 } from '../domain/worksView';
 import { usePerPage } from '../hooks/usePerPage';
+import { useScrollRestore } from '../hooks/useScrollRestore';
 import { useDataStore } from '../state/dataStore';
 import { saveListSearch } from '../state/listLocation';
 
@@ -53,7 +54,13 @@ export function WorksPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q]);
 
-  useEffect(() => { window.scrollTo(0, 0); }, [page]);
+  // ページを移動したときは先頭に戻す。ただし、最初の表示では、前回のスクロール位置を復元する
+  const firstPage = useRef(true);
+  useEffect(() => {
+    if (firstPage.current) { firstPage.current = false; return; }
+    window.scrollTo(0, 0);
+  }, [page]);
+  useScrollRestore(`works${sp.toString()}`, phase === 'ready');
   useEffect(() => { saveListSearch(sp.toString() ? `?${sp.toString()}` : ''); }, [sp]);
 
   const isDefault = toSearchParams({ ...params, page: 1 }).toString() === '';

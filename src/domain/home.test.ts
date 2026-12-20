@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { forgottenBooks, ownershipSummary, recentBooks, releaseInfoStatus, upcomingThisMonth } from './home';
+import { forgottenBooks, ownershipSummary, recentBooks, releaseInfoStatus, upcomingEnd, upcomingReleases } from './home';
 import type { Book, Snapshot, Work } from './types';
 
 const TODAY = '2026-12-19';
@@ -29,10 +29,23 @@ describe('ホーム画面', () => {
     ],
   );
 
-  it('今月の発売予定：未所有、今日以降、発売日順。作品の次回発売予定日は、同じ日付の書籍がなければ含める', () => {
-    expect(upcomingThisMonth(s, TODAY).map((i) => [i.key, i.date])).toEqual([['b:b1', '2026-12-22'], ['b:a1', '2026-12-25']]);
-    const s2 = snap([work('E', { nextReleaseDate: '2026-12-28', nextReleaseVolume: '3巻' })], []);
-    expect(upcomingThisMonth(s2, TODAY)[0]).toMatchObject({ kind: 'work', label: '3巻', date: '2026-12-28' });
+  it('表示する期間は、今日から翌月末まで', () => {
+    expect(upcomingEnd('2027-01-01')).toBe('2027-02-28');
+    expect(upcomingEnd('2027-01-31')).toBe('2027-02-28');
+    expect(upcomingEnd('2027-02-01')).toBe('2027-03-31');
+    expect(upcomingEnd('2028-01-15')).toBe('2028-02-29'); // うるう年
+    expect(upcomingEnd('2026-12-19')).toBe('2027-01-31'); // 年をまたぐ
+  });
+
+  it('発売予定：未所有、今日から翌月末まで、発売日順。作品の次回発売予定日は、同じ日付の書籍がなければ含める', () => {
+    // b4（2027-01-05）は翌月なので含む。2027-02-01 以降は含まない
+    expect(upcomingReleases(s, TODAY).map((i) => [i.key, i.date])).toEqual([
+      ['b:b1', '2026-12-22'], ['b:a1', '2026-12-25'], ['b:b4', '2027-01-05'],
+    ]);
+    const s2 = snap([work('E', { nextReleaseDate: '2026-12-28', nextReleaseVolume: '3巻' }), work('F', { nextReleaseDate: '2027-02-01' })], []);
+    const r = upcomingReleases(s2, TODAY);
+    expect(r).toHaveLength(1);
+    expect(r[0]).toMatchObject({ kind: 'work', label: '3巻', date: '2026-12-28' });
   });
 
   it('買い忘れ候補：発売日を過ぎた未所有の書籍。新しい順', () => {

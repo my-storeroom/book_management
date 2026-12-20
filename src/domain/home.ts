@@ -25,13 +25,21 @@ function activeBooks(snapshot: Snapshot): { book: Book; work: Work }[] {
 
 const bookLabel = (b: Book) => b.volumeLabel ?? b.title;
 
+/** 発売予定を表示する期間の終わり：翌月の月末（例：1月中はずっと2月末、2月1日になると3月末） */
+export function upcomingEnd(today: string): string {
+  const [y, m] = today.split('-').map(Number);
+  const end = new Date(y, m + 1, 0); // m は1始まりなので、(m + 1) 月の0日 ＝ 翌月の末日
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${end.getFullYear()}-${p(end.getMonth() + 1)}-${p(end.getDate())}`;
+}
+
 /**
- * 今月の発売予定（10-2）：未所有の書籍で、発売日が今月の、今日以降のもの。発売日順。
- * 作品に「次回発売予定日」だけが入っている場合も、今月なら含める（同じ日付の未所有の書籍が登録済みなら、重複しない）。
+ * 発売予定（10-2）：未所有の書籍で、発売日が今日から翌月末までのもの。発売日順。
+ * 作品に「次回発売予定日」だけが入っている場合も含める（同じ日付の未所有の書籍が登録済みなら、重複しない）。
  */
-export function upcomingThisMonth(snapshot: Snapshot, today: string): UpcomingItem[] {
-  const month = today.slice(0, 7);
-  const inRange = (d: string | null): d is string => Boolean(d && d.startsWith(month) && d >= today);
+export function upcomingReleases(snapshot: Snapshot, today: string): UpcomingItem[] {
+  const end = upcomingEnd(today);
+  const inRange = (d: string | null): d is string => Boolean(d && d >= today && d <= end);
 
   const items: UpcomingItem[] = [];
   const all = activeBooks(snapshot);

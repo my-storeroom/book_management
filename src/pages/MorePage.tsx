@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { APP_VERSION } from '../version';
+import { APP_VERSION } from '../config';
 
 export function MorePage() {
   return (

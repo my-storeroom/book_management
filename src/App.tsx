@@ -20,7 +20,7 @@ import { useDataStore } from './state/dataStore';
 import { runNotifications } from './state/notifications';
 import { readStartPage, START_PAGES } from './state/startPage';
 import { useNoticeStore } from './state/notice';
-import { APP_VERSION } from './version';
+import { APP_VERSION } from './config';
 import { SettingsPage } from './pages/SettingsPage';
 import { SplitPage } from './pages/SplitPage';
 import { TrashPage } from './pages/TrashPage';

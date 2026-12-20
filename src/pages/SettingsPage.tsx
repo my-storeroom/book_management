@@ -4,7 +4,7 @@ import { RestoreDialog } from '../components/RestoreDialog';
 import { parseBackup, type BackupFile } from '../domain/backup';
 import { downloadBackup } from '../state/backup';
 import { useDataStore } from '../state/dataStore';
-import { APP_VERSION } from '../version';
+import { APP_VERSION } from '../config';
 import { readStartPage, START_PAGE_KEY, START_PAGES, type StartPage } from '../state/startPage';
 import { browserPermission, NOTIFY_KEY, notifyEnabled, type PermissionState } from '../state/notifications';
 import { CONFIRM_OWNERSHIP_KEY, readConfirmOwnership } from '../state/registerStore';

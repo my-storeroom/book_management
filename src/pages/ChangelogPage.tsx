@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { CHANGELOG } from '../content/changelog';
 import { formatDateJa } from '../domain/date';
-import { APP_VERSION } from '../version';
+import { APP_VERSION } from '../config';
 
 export function ChangelogPage() {
   return (

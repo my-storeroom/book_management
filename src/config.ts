@@ -9,4 +9,4 @@ export const SHEET_FILE_NAME = '本管理データ';
 export const SPREADSHEET_ID_KEY = 'bm.spreadsheetId';
 
 /** アプリのバージョン。設定画面の下部に表示し、更新履歴と対応させる */
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '1.1.0';

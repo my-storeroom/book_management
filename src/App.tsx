@@ -4,6 +4,7 @@ import { ConflictDialog } from './components/ConflictDialog';
 import { NoticeBar } from './components/NoticeBar';
 import { NotifyCard } from './components/NotifyCard';
 import { RecoveryDialog } from './components/RecoveryDialog';
+import { UpdatePrompt } from './pwa/UpdatePrompt';
 import { SaveStatusBadge } from './components/SaveStatusBadge';
 import { ChangelogPage } from './pages/ChangelogPage';
 import { FaqPage } from './pages/FaqPage';
@@ -114,6 +115,7 @@ function Layout() {
         <div className="statusbar">
           <SaveStatusBadge />
         </div>
+        <UpdatePrompt />
         <NoticeBar />
         <NotifyCard />
         <Outlet />

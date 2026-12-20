@@ -44,6 +44,11 @@ async function showBrowserNotification(title: string, body: string): Promise<boo
   }
 }
 
+/** 通知が届くかを試す（設定画面のテスト用） */
+export async function sendTestNotification(): Promise<boolean> {
+  return showBrowserNotification('本管理：テスト通知', 'この通知が見えれば、ブラウザの通知は使えます。');
+}
+
 let lastRun: string | null = null;
 
 /**

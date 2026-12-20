@@ -6,7 +6,8 @@ import { downloadBackup } from '../state/backup';
 import { useDataStore } from '../state/dataStore';
 import { APP_VERSION } from '../config';
 import { readStartPage, START_PAGE_KEY, START_PAGES, type StartPage } from '../state/startPage';
-import { browserPermission, NOTIFY_KEY, notifyEnabled, type PermissionState } from '../state/notifications';
+import { useInstallState } from '../pwa/install';
+import { browserPermission, NOTIFY_KEY, notifyEnabled, sendTestNotification, type PermissionState } from '../state/notifications';
 import { CONFIRM_OWNERSHIP_KEY, readConfirmOwnership } from '../state/registerStore';
 import type { SheetFileInfo } from '../storage/google/api';
 import type { Work } from '../domain/types';
@@ -67,6 +68,11 @@ export function SettingsPage() {
   const askPermission = async () => {
     if (typeof Notification === 'undefined') return;
     setPermission((await Notification.requestPermission()) as PermissionState);
+  };
+  const install = useInstallState();
+  const [testResult, setTestResult] = useState<string | null>(null);
+  const runTestNotification = async () => {
+    setTestResult((await sendTestNotification()) ? 'テスト通知を送りました。通知が見えるか、確認してください。' : '通知を送れませんでした。ブラウザの通知を許可しているか、確認してください。');
   };
   const permissionText: Record<PermissionState, string> = {
     granted: '許可済み', denied: '拒否されています（ブラウザの設定で変更してください）', default: '未許可', unsupported: 'このブラウザでは使えません（アプリ内の通知になります）',
@@ -233,11 +239,15 @@ export function SettingsPage() {
           </label>
           <p className="panel-text">対象は、未所有の書籍と、作品の次回発売予定日です。通知は、<strong>アプリを開いたときに</strong>判定します。アプリを閉じている間は届かないので、発売日を逃さないよう、定期的に開いてください。</p>
           <p className="panel-text">ブラウザ通知：{permissionText[permission]}</p>
-          {permission === 'default' && (
-            <div className="button-row">
+          <div className="button-row">
+            {permission === 'default' && (
               <button type="button" className="secondary" onClick={() => void askPermission()}>ブラウザ通知を許可する</button>
-            </div>
-          )}
+            )}
+            {permission === 'granted' && (
+              <button type="button" className="secondary" onClick={() => void runTestNotification()}>テスト通知を送る</button>
+            )}
+          </div>
+          {testResult && <p className="panel-text">{testResult}</p>}
         </section>
       )}
 
@@ -255,6 +265,20 @@ export function SettingsPage() {
           </div>
         </section>
       )}
+      <section className="panel">
+        <h2 className="panel-title">アプリとして使う</h2>
+        {install.installed ? (
+          <p className="panel-text">ホーム画面のアプリとして、使っています。</p>
+        ) : install.canPrompt ? (
+          <div className="button-row">
+            <button type="button" onClick={() => void install.prompt()}>ホーム画面に追加</button>
+          </div>
+        ) : (
+          <p className="panel-text">Chromeのメニュー（右上の︙）から、「ホーム画面に追加」または「アプリをインストール」を選ぶと、アプリのように使えます。</p>
+        )}
+        <p className="panel-text">一度読み込んだあとは、通信がなくても、アプリを起動できます。</p>
+      </section>
+
       <section className="panel">
         <h2 className="panel-title">アプリ情報</h2>
         <p className="panel-text">Ver.{APP_VERSION}　<Link to="/changelog">更新履歴</Link></p>

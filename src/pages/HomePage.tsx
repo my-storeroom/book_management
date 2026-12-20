@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { formatDateJa, toDateString } from '../domain/date';
-import { forgottenBooks, ownershipSummary, recentBooks, releaseInfoStatus, upcomingThisMonth, type UpcomingItem } from '../domain/home';
+import { forgottenBooks, ownershipSummary, recentBooks, releaseInfoStatus, upcomingReleases, type UpcomingItem } from '../domain/home';
 import { useScrollRestore } from '../hooks/useScrollRestore';
 import { useSessionFlag } from '../hooks/useSessionFlag';
 import { useDataStore } from '../state/dataStore';
@@ -50,7 +50,7 @@ export function HomePage() {
     return () => cancelAnimationFrame(id);
   }, [hasNotice]);
 
-  const upcoming = useMemo(() => upcomingThisMonth(snapshot, today), [snapshot, today]);
+  const upcoming = useMemo(() => upcomingReleases(snapshot, today), [snapshot, today]);
   const forgotten = useMemo(() => forgottenBooks(snapshot, today), [snapshot, today]);
   const summary = useMemo(() => ownershipSummary(snapshot, today), [snapshot, today]);
   const recent = useMemo(() => recentBooks(snapshot), [snapshot]);
@@ -72,7 +72,7 @@ export function HomePage() {
         </section>
       ) : (
         <>
-          <ReleaseSection title="今月の発売予定" flagKey="upcomingOpen" items={upcoming} empty="今月発売予定の未所有の本はありません。" />
+          <ReleaseSection title="発売予定（来月末まで）" flagKey="upcomingOpen" items={upcoming} empty="来月末までに発売予定の未所有の本はありません。" />
           <ReleaseSection title="買い忘れ候補" flagKey="forgottenOpen" items={forgotten} empty="発売日を過ぎた未所有の本はありません。" />
 
           <section className="panel">

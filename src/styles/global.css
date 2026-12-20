@@ -302,3 +302,8 @@ button.danger-solid { background: var(--danger); border-color: var(--danger); co
 @media (max-width: 767px) {
   .nav-link { font-size: 0.75rem; }
 }
+
+/* 新しい版のお知らせ */
+.update-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; padding: 8px 12px; border-radius: 6px; background: #fff6e0; border: 1px solid #ecd9a0; font-size: 0.9375rem; }
+.update-bar span { flex: 1; min-width: 0; }
+.update-bar button:not(.link-button) { padding: 4px 12px; }

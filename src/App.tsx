@@ -5,9 +5,13 @@ import { NoticeBar } from './components/NoticeBar';
 import { NotifyCard } from './components/NotifyCard';
 import { RecoveryDialog } from './components/RecoveryDialog';
 import { SaveStatusBadge } from './components/SaveStatusBadge';
+import { ChangelogPage } from './pages/ChangelogPage';
+import { FaqPage } from './pages/FaqPage';
+import { HelpPage } from './pages/HelpPage';
 import { HistoryPage } from './pages/HistoryPage';
 import { HomePage } from './pages/HomePage';
 import { MergePage } from './pages/MergePage';
+import { MorePage } from './pages/MorePage';
 import { ScanPage } from './pages/ScanPage';
 import { WorkDetailPage } from './pages/WorkDetailPage';
 import { WorkEditPage } from './pages/WorkEditPage';
@@ -15,6 +19,8 @@ import { WorksPage } from './pages/WorksPage';
 import { useDataStore } from './state/dataStore';
 import { runNotifications } from './state/notifications';
 import { readStartPage, START_PAGES } from './state/startPage';
+import { useNoticeStore } from './state/notice';
+import { APP_VERSION } from './version';
 import { SettingsPage } from './pages/SettingsPage';
 import { SplitPage } from './pages/SplitPage';
 import { TrashPage } from './pages/TrashPage';
@@ -25,6 +31,7 @@ const NAV_ITEMS = [
   { to: '/scan', label: '登録', end: false },
   { to: '/trash', label: 'ゴミ箱', end: false },
   { to: '/settings', label: '設定', end: false },
+  { to: '/more', label: '詳細', end: false },
 ];
 
 /**
@@ -67,8 +74,25 @@ function useStartRedirect(): void {
   }, [bootstrapped, phase, startPage, location, navigate]);
 }
 
+const VERSION_KEY = 'bm.lastVersion';
+
+/** 新しい版に更新されていたら、起動時にお知らせする（更新履歴は、読まなくてもよい） */
+function useVersionNotice(): void {
+  const show = useNoticeStore((s) => s.show);
+  useEffect(() => {
+    try {
+      const last = localStorage.getItem(VERSION_KEY);
+      localStorage.setItem(VERSION_KEY, APP_VERSION);
+      if (last !== null && last !== APP_VERSION) {
+        show(`新しい版（Ver.${APP_VERSION}）に更新されました。`, undefined, { to: '/changelog', label: '更新履歴を見る' });
+      }
+    } catch { /* 無視 */ }
+  }, [show]);
+}
+
 function Layout() {
   useStartRedirect();
+  useVersionNotice();
   const phase = useDataStore((s) => s.phase);
   const recovery = useDataStore((s) => s.recovery);
   const targetId = useDataStore((s) => s.targetId);
@@ -115,6 +139,10 @@ export function App() {
         <Route path="works/:workId/merge" element={<MergePage />} />
         <Route path="works/:workId/split" element={<SplitPage />} />
         <Route path="history" element={<HistoryPage />} />
+        <Route path="more" element={<MorePage />} />
+        <Route path="help" element={<HelpPage />} />
+        <Route path="faq" element={<FaqPage />} />
+        <Route path="changelog" element={<ChangelogPage />} />
         <Route path="scan" element={<ScanPage />} />
         <Route path="trash" element={<TrashPage />} />
         <Route path="settings" element={<SettingsPage />} />

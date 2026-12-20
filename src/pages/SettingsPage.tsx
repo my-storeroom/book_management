@@ -4,6 +4,7 @@ import { RestoreDialog } from '../components/RestoreDialog';
 import { parseBackup, type BackupFile } from '../domain/backup';
 import { downloadBackup } from '../state/backup';
 import { useDataStore } from '../state/dataStore';
+import { APP_VERSION } from '../version';
 import { readStartPage, START_PAGE_KEY, START_PAGES, type StartPage } from '../state/startPage';
 import { browserPermission, NOTIFY_KEY, notifyEnabled, type PermissionState } from '../state/notifications';
 import { CONFIRM_OWNERSHIP_KEY, readConfirmOwnership } from '../state/registerStore';
@@ -254,6 +255,11 @@ export function SettingsPage() {
           </div>
         </section>
       )}
+      <section className="panel">
+        <h2 className="panel-title">アプリ情報</h2>
+        <p className="panel-text">Ver.{APP_VERSION}　<Link to="/changelog">更新履歴</Link></p>
+      </section>
+
       {restore && <RestoreDialog backup={restore.backup} counts={restore.counts} onClose={() => setRestore(null)} />}
     </div>
   );

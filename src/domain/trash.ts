@@ -47,3 +47,11 @@ export function permanentDeleteWork(snapshot: Snapshot, workId: string): { works
     books: snapshot.books.filter((b) => b.workId === workId),
   };
 }
+
+/** ゴミ箱の中身すべて：削除済みの作品と、その作品の書籍すべて、削除済みの書籍 */
+export function trashContents(snapshot: Snapshot): { works: Work[]; books: Book[] } {
+  const works = snapshot.works.filter((w) => w.deletedAt);
+  const ids = new Set(works.map((w) => w.id));
+  const books = snapshot.books.filter((b) => b.deletedAt || ids.has(b.workId));
+  return { works, books };
+}

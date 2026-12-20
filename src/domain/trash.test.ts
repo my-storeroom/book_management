@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { expiredRows, isExpired, permanentDeleteWork, purgeDate, restoreWork, trashWork } from './trash';
+import { expiredRows, isExpired, permanentDeleteWork, purgeDate, restoreWork, trashContents, trashWork } from './trash';
 import type { Book, Snapshot, Work } from './types';
 
 const work = (id: string, over: Partial<Work> = {}): Work => ({
@@ -51,5 +51,12 @@ describe('trash', () => {
   it('作品の完全削除の対象は、その作品のすべての書籍', () => {
     const s = snap([work('w1')], [book('a', 'w1'), book('b', 'w1', { deletedAt: 'x' }), book('c', 'w2')]);
     expect(permanentDeleteWork(s, 'w1').books.map((b) => b.id)).toEqual(['a', 'b']);
+  });
+
+  it('ゴミ箱を空にする対象：削除済みの作品とその書籍すべて、削除済みの書籍', () => {
+    const s = snap([work('w1', { deletedAt: 'x' }), work('w2')], [book('a', 'w1'), book('b', 'w2', { deletedAt: 'y' }), book('c', 'w2')]);
+    const r = trashContents(s);
+    expect(r.works.map((w) => w.id)).toEqual(['w1']);
+    expect(r.books.map((b) => b.id).sort()).toEqual(['a', 'b']);
   });
 });

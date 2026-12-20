@@ -1,9 +1,10 @@
 import { useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { useNoticeStore } from '../state/notice';
 import { undoOperation } from '../state/operations';
 
 export function NoticeBar() {
-  const { message, undoId, clear, show } = useNoticeStore();
+  const { message, undoId, link, clear, show } = useNoticeStore();
 
   useEffect(() => {
     if (!message) return;
@@ -23,6 +24,7 @@ export function NoticeBar() {
   return (
     <div className="notice-bar" role="status">
       <span>{message}</span>
+      {link && <Link to={link.to} onClick={clear}>{link.label}</Link>}
       {undoId && <button type="button" className="link-button" onClick={undo}>取り消す</button>}
       <button type="button" className="link-button" onClick={clear} aria-label="閉じる">×</button>
     </div>

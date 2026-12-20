@@ -4,7 +4,7 @@ import { expiredRows } from '../domain/trash';
 import type { Snapshot, TableName } from '../domain/types';
 import { applyChanges, isAlreadyApplied, isEmptyChange, mergePending } from '../storage/changes';
 import { ApiError, NetworkError, type SheetFileInfo } from '../storage/google/api';
-import { AuthError, preloadGis } from '../storage/google/auth';
+import { AuthError, clearToken, getAccessToken, preloadGis, tokenRemainingMs } from '../storage/google/auth';
 import { GoogleSheetsAdapter } from '../storage/google/GoogleSheetsAdapter';
 import { clearRecovery, readCache, readRecovery, writeCache, writeRecovery } from '../storage/localDb';
 import { applyResolution, type Choice } from '../storage/resolve';
@@ -19,6 +19,7 @@ export interface RecoveryInfo {
 }
 
 const AUTOSAVE_DELAY_MS = 1500;
+const TOKEN_REFRESH_MARGIN_MS = 5 * 60 * 1000; // 期限の5分前から、更新を試す
 const VERSIONED: readonly TableName[] = ['works', 'books'];
 
 const adapter = new GoogleSheetsAdapter();
@@ -48,6 +49,8 @@ interface DataState {
 
   bootstrap(): Promise<void>;
   signIn(): Promise<void>;
+  /** 画面を出さずに、再接続を試す（画面に戻ったとき、期限が近いときなど） */
+  retryConnect(): Promise<void>;
   createSheet(): Promise<void>;
   listSheets(): Promise<SheetFileInfo[]>;
   chooseSheet(id: string): Promise<void>;
@@ -169,6 +172,25 @@ export const useDataStore = create<DataState>()((set, get) => {
     else scheduleFlush();
   };
 
+  /**
+   * 再接続。保存できていない変更が手元にあるときは、読み込み直さずに、接続だけを戻して保存を続ける
+   * （読み込み直すと、手元の変更を失うため）。
+   */
+  const reconnect = async (interactive: boolean): Promise<void> => {
+    const s = get();
+    if (s.revision !== null && !isEmptyChange(s.pending)) {
+      try {
+        await getAccessToken(interactive);
+        set({ phase: 'ready', message: null, saveStatus: 'dirty' });
+        void get().flush();
+      } catch (e) {
+        if (interactive) set({ message: failureMessage(e) });
+      }
+      return;
+    }
+    await load(interactive);
+  };
+
   return {
     phase: adapter.isConnected() ? 'needsAuth' : 'noTarget',
     saveStatus: 'saved',
@@ -193,7 +215,11 @@ export const useDataStore = create<DataState>()((set, get) => {
     },
 
     async signIn() {
-      await load(true);
+      await reconnect(true);
+    },
+
+    async retryConnect() {
+      if (get().phase === 'needsAuth') await reconnect(false);
     },
 
     async createSheet() {
@@ -238,6 +264,7 @@ export const useDataStore = create<DataState>()((set, get) => {
     disconnect() {
       if (saveTimer) clearTimeout(saveTimer);
       adapter.forget();
+      clearToken();
       inflight = {};
       set({
         phase: 'noTarget', saveStatus: 'saved', message: null, targetId: null,
@@ -432,6 +459,17 @@ export function initDataGuards(): void {
     if (!isEmptyChange(s.pending)) void s.flush();
     else void s.reload();
   });
+  // 画面に戻ったとき、接続が切れていれば、画面を出さずに再接続を試す
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void useDataStore.getState().retryConnect();
+  });
+  // トークンの期限が近づいたら、使っている間に、画面を出さずに更新を試す
+  window.setInterval(() => {
+    const left = tokenRemainingMs();
+    if (left !== null && left < TOKEN_REFRESH_MARGIN_MS && useDataStore.getState().phase === 'ready') {
+      void getAccessToken(false).catch(() => undefined);
+    }
+  }, 60_000);
   window.addEventListener('offline', () => {
     const s = useDataStore.getState();
     if (s.phase === 'ready') useDataStore.setState({ saveStatus: 'offline' });

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { formatDateJa, toDateString } from '../domain/date';
-import { permanentDeleteWork, purgeDate, restoreWork, TRASH_DAYS } from '../domain/trash';
+import { permanentDeleteWork, purgeDate, restoreWork, TRASH_DAYS, trashContents } from '../domain/trash';
 import type { Book, Work } from '../domain/types';
 import { useDataStore } from '../state/dataStore';
 
@@ -19,6 +19,7 @@ export function TrashPage() {
   const remove = useDataStore((s) => s.remove);
   const [target, setTarget] = useState<Target | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [emptying, setEmptying] = useState(false);
 
   if (phase !== 'ready') {
     return (
@@ -65,6 +66,14 @@ export function TrashPage() {
   };
 
   const empty = works.length === 0 && books.length === 0;
+  const all = trashContents(snapshot);
+
+  const emptyTrash = () => {
+    remove('books', all.books);
+    remove('works', all.works);
+    setMessage(`ゴミ箱を空にしました（作品 ${all.works.length}件、書籍 ${all.books.length}冊を完全に削除）。`);
+    setEmptying(false);
+  };
 
   return (
     <div>
@@ -72,6 +81,11 @@ export function TrashPage() {
       <p className="panel-text">
         削除したデータは、{TRASH_DAYS}日間ここに残り、期限を過ぎると自動で完全に削除されます。件数：作品 {works.length}件、書籍 {books.length}冊
       </p>
+      {!empty && (
+        <div className="button-row">
+          <button type="button" className="danger" onClick={() => setEmptying(true)}>ゴミ箱を空にする</button>
+        </div>
+      )}
       {message && <p className="scan-feedback" role="status">{message}</p>}
       {empty && <p className="panel-text">ゴミ箱は空です。</p>}
 
@@ -122,6 +136,18 @@ export function TrashPage() {
             })}
           </ul>
         </section>
+      )}
+
+      {emptying && (
+        <ConfirmDialog
+          title="ゴミ箱を空にしますか？"
+          danger
+          requireText="削除"
+          confirmLabel="すべて完全に削除する"
+          message={<p>ゴミ箱の中身すべて（作品 {all.works.length}件、書籍 {all.books.length}冊）を完全に削除します。<strong>この操作は元に戻せません。</strong></p>}
+          onConfirm={emptyTrash}
+          onCancel={() => setEmptying(false)}
+        />
       )}
 
       {target && (

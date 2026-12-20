@@ -285,3 +285,20 @@ button.danger-solid { background: var(--danger); border-color: var(--danger); co
 .menu-item:hover { border-color: var(--accent); background: var(--accent-bg); }
 
 .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); border: 0; }
+
+/* 使い方・Q&A・更新履歴 */
+.help-category { margin-bottom: 20px; }
+.help-category-title { margin: 16px 0 6px; padding-bottom: 4px; border-bottom: 2px solid var(--line); font-size: 1.0625rem; }
+.help-item { margin-bottom: 14px; }
+.help-item-title { margin: 0 0 4px; font-size: 0.9375rem; color: var(--accent); }
+.help-text { margin: 4px 0; font-size: 0.9375rem; overflow-wrap: anywhere; }
+.help-steps { margin: 4px 0; padding-left: 1.5em; font-size: 0.9375rem; }
+.help-steps li { margin: 2px 0; overflow-wrap: anywhere; }
+.faq-item { border-bottom: 1px solid var(--line); padding: 8px 0; }
+.faq-item summary { cursor: pointer; font-weight: 600; font-size: 0.9375rem; }
+.changelog-date { font-size: 0.8125rem; font-weight: 400; color: var(--text-sub); }
+.menu-item { text-decoration: none; }
+.notice-bar a { color: var(--accent); }
+@media (max-width: 767px) {
+  .nav-link { font-size: 0.75rem; }
+}

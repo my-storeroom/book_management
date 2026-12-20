@@ -14,6 +14,7 @@ export function SaveStatusBadge() {
   const saveStatus = useDataStore((s) => s.saveStatus);
   const flush = useDataStore((s) => s.flush);
   const openConflicts = useDataStore((s) => s.openConflicts);
+  const signIn = useDataStore((s) => s.signIn);
 
   let label: string;
   let tone: string = saveStatus;
@@ -27,6 +28,9 @@ export function SaveStatusBadge() {
   return (
     <div className={`status-badge status-${tone}`} role="status">
       <span>{label}</span>
+      {phase === 'needsAuth' && (
+        <button type="button" className="link-button" onClick={() => void signIn()}>再接続</button>
+      )}
       {phase === 'ready' && saveStatus === 'conflict' && (
         <button type="button" className="link-button" onClick={openConflicts}>内容を確認</button>
       )}

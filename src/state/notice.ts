@@ -4,13 +4,16 @@ import { create } from 'zustand';
 interface NoticeState {
   message: string | null;
   undoId: string | null;
-  show(message: string, undoId?: string): void;
+  /** メッセージに添える、画面へのリンク */
+  link: { to: string; label: string } | null;
+  show(message: string, undoId?: string, link?: { to: string; label: string }): void;
   clear(): void;
 }
 
 export const useNoticeStore = create<NoticeState>()((set) => ({
   message: null,
   undoId: null,
-  show: (message, undoId) => set({ message, undoId: undoId ?? null }),
-  clear: () => set({ message: null, undoId: null }),
+  link: null,
+  show: (message, undoId, link) => set({ message, undoId: undoId ?? null, link: link ?? null }),
+  clear: () => set({ message: null, undoId: null, link: null }),
 }));

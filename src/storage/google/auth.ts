@@ -32,10 +32,39 @@ export function preloadGis(): Promise<void> {
   return scriptPromise;
 }
 
-let token: { value: string; expiresAt: number } | null = null;
+interface StoredToken { value: string; expiresAt: number }
+
+const TOKEN_KEY = 'bm.token';
+
+/**
+ * アクセストークン（有効期間は約1時間）は、ブラウザにも保存する。
+ * 再読み込みのたびに接続が切れないようにするため。解除したときは消す。
+ */
+function loadStoredToken(): StoredToken | null {
+  try {
+    const raw = JSON.parse(localStorage.getItem(TOKEN_KEY) ?? 'null') as Partial<StoredToken> | null;
+    if (raw && typeof raw.value === 'string' && typeof raw.expiresAt === 'number') return { value: raw.value, expiresAt: raw.expiresAt };
+  } catch { /* 無視 */ }
+  return null;
+}
+
+let token: StoredToken | null = loadStoredToken();
+
+function setToken(next: StoredToken | null): void {
+  token = next;
+  try {
+    if (next) localStorage.setItem(TOKEN_KEY, JSON.stringify(next));
+    else localStorage.removeItem(TOKEN_KEY);
+  } catch { /* 無視 */ }
+}
 
 export function hasValidToken(): boolean {
   return token !== null && Date.now() < token.expiresAt - 60_000;
+}
+
+/** トークンの期限までの残り時間（ミリ秒）。トークンがなければ null */
+export function tokenRemainingMs(): number | null {
+  return token ? token.expiresAt - Date.now() : null;
 }
 
 /**
@@ -61,7 +90,7 @@ export async function getAccessToken(interactive: boolean): Promise<string> {
           );
           return;
         }
-        token = { value: res.access_token, expiresAt: Date.now() + Number(res.expires_in) * 1000 };
+        setToken({ value: res.access_token, expiresAt: Date.now() + Number(res.expires_in) * 1000 });
         resolve(res.access_token);
       },
       error_callback: (err) => {
@@ -83,5 +112,5 @@ export async function getAccessToken(interactive: boolean): Promise<string> {
 }
 
 export function clearToken(): void {
-  token = null;
+  setToken(null);
 }

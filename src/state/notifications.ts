@@ -4,16 +4,21 @@ import { describeDue, dueNotifications, staleNotified } from '../domain/notifica
 import { useDataStore } from './dataStore';
 
 /** アプリ内通知（ブラウザ通知が使えないとき） */
-interface InAppState {
+export interface NoticeGroup {
+  title: string;
   lines: string[];
-  set(lines: string[]): void;
+}
+
+interface InAppState {
+  groups: NoticeGroup[];
+  push(title: string, lines: string[]): void;
   clear(): void;
 }
 
 export const useInAppNotify = create<InAppState>()((set) => ({
-  lines: [],
-  set: (lines) => set({ lines }),
-  clear: () => set({ lines: [] }),
+  groups: [],
+  push: (title, lines) => set((s) => ({ groups: [...s.groups.filter((g) => g.title !== title), { title, lines }] })),
+  clear: () => set({ groups: [] }),
 }));
 
 export const NOTIFY_KEY = 'notifyEnabled';
@@ -44,6 +49,12 @@ async function showBrowserNotification(title: string, body: string): Promise<boo
   }
 }
 
+/** お知らせを出す。ブラウザ通知が使えればそれを使い、使えなければアプリ内の通知にする */
+export async function deliverNotice(title: string, lines: string[]): Promise<void> {
+  const delivered = await showBrowserNotification(title, lines.join('\n'));
+  if (!delivered) useInAppNotify.getState().push(title, lines);
+}
+
 /** 通知が届くかを試す（設定画面のテスト用） */
 export async function sendTestNotification(): Promise<boolean> {
   return showBrowserNotification('本管理：テスト通知', 'この通知が見えれば、ブラウザの通知は使えます。');
@@ -71,8 +82,7 @@ export async function runNotifications(): Promise<void> {
   if (due.length === 0) return;
 
   const lines = due.map(describeDue);
-  const delivered = await showBrowserNotification('発売予定のお知らせ', lines.join('\n'));
-  if (!delivered) useInAppNotify.getState().set(lines);
+  await deliverNotice('発売予定のお知らせ', lines);
 
   const now = new Date().toISOString();
   useDataStore.getState().edit(

@@ -307,3 +307,14 @@ button.danger-solid { background: var(--danger); border-color: var(--danger); co
 .update-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; padding: 8px 12px; border-radius: 6px; background: #fff6e0; border: 1px solid #ecd9a0; font-size: 0.9375rem; }
 .update-bar span { flex: 1; min-width: 0; }
 .update-bar button:not(.link-button) { padding: 4px 12px; }
+
+/* 新刊情報 */
+.panel-new { border-color: #bcd2e6; background: #f6f9fc; }
+.new-row { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.new-main { display: flex; flex-direction: column; min-width: 0; }
+.new-work { font-weight: 600; color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+.new-actions { margin-top: 0; }
+.notify-title { margin: 8px 0 0; font-weight: 600; font-size: 0.875rem; }
+@media (min-width: 640px) {
+  .new-row { flex-direction: row; justify-content: space-between; align-items: center; }
+}

@@ -18,6 +18,7 @@ import { WorkDetailPage } from './pages/WorkDetailPage';
 import { WorkEditPage } from './pages/WorkEditPage';
 import { WorksPage } from './pages/WorksPage';
 import { useDataStore } from './state/dataStore';
+import { runAutoNewReleaseCheck } from './state/newReleases';
 import { runNotifications } from './state/notifications';
 import { readStartPage, START_PAGES } from './state/startPage';
 import { useNoticeStore } from './state/notice';
@@ -99,7 +100,10 @@ function Layout() {
   const targetId = useDataStore((s) => s.targetId);
   // アプリを開いたときに、通知する発売予定を判定する（読み込みと、復旧の確認が終わってから）
   useEffect(() => {
-    if (phase === 'ready' && !recovery) void runNotifications();
+    if (phase === 'ready' && !recovery) {
+      void runNotifications();
+      runAutoNewReleaseCheck(); // 登録タイトルの新刊を確認する（アプリを開いたときだけ）
+    }
   }, [phase, recovery, targetId]);
 
   return (

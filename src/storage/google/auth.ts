@@ -74,6 +74,11 @@ export function tokenRemainingMs(): number | null {
  */
 export async function getAccessToken(interactive: boolean): Promise<string> {
   if (token !== null && hasValidToken()) return token.value;
+  // 別のタブやアプリを見ている間に、Googleのログイン画面が開いてしまわないように、
+  // 画面を出さない更新は、このアプリを見ているときだけ試す
+  if (!interactive && typeof document !== 'undefined' && document.hidden) {
+    throw new AuthError('silent', '再接続が必要です。');
+  }
   await preloadGis();
 
   return new Promise<string>((resolve, reject) => {

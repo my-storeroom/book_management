@@ -4,10 +4,8 @@ import { useDataStore } from '../state/dataStore';
 import { useNoticeStore } from '../state/notice';
 import { isEmptyChange } from '../storage/changes';
 
-const CHECK_INTERVAL_MS = 60 * 60 * 1000;
-
 /**
- * 新しい版の確認と、更新（画面の下の通知）。
+ * 新しい版の通知と、更新。新しい版の確認は、アプリを開いたときだけ行う（通信量を抑えるため）。
  * 新しい版が見つかっても、自動では切り替えない。「今すぐ更新」を押したときだけ、再読み込みする。
  */
 export function UpdatePrompt() {
@@ -16,14 +14,7 @@ export function UpdatePrompt() {
     needRefresh: [needRefresh, setNeedRefresh],
     offlineReady: [offlineReady, setOfflineReady],
     updateServiceWorker,
-  } = useRegisterSW({
-    onRegisteredSW(_url, reg) {
-      if (!reg) return;
-      const check = () => { void reg.update().catch(() => undefined); };
-      setInterval(check, CHECK_INTERVAL_MS); // 開いている間は、1時間ごとに確認
-      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); }); // 画面に戻ったときも確認
-    },
-  });
+  } = useRegisterSW(); // 新しい版の確認は、アプリを開いたときだけ（ブラウザが行う）
 
   useEffect(() => {
     if (!offlineReady) return;

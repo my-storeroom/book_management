@@ -4,7 +4,7 @@ import { expiredRows } from '../domain/trash';
 import type { Snapshot, TableName } from '../domain/types';
 import { applyChanges, isAlreadyApplied, isEmptyChange, mergePending } from '../storage/changes';
 import { ApiError, NetworkError, type SheetFileInfo } from '../storage/google/api';
-import { AuthError, clearToken, getAccessToken, preloadGis, tokenRemainingMs } from '../storage/google/auth';
+import { AuthError, clearToken, getAccessToken, hasValidToken, preloadGis } from '../storage/google/auth';
 import { GoogleSheetsAdapter } from '../storage/google/GoogleSheetsAdapter';
 import { clearRecovery, readCache, readRecovery, writeCache, writeRecovery } from '../storage/localDb';
 import { applyResolution, type Choice } from '../storage/resolve';
@@ -19,7 +19,6 @@ export interface RecoveryInfo {
 }
 
 const AUTOSAVE_DELAY_MS = 1500;
-const TOKEN_REFRESH_MARGIN_MS = 5 * 60 * 1000; // 期限の5分前から、更新を試す
 const VERSIONED: readonly TableName[] = ['works', 'books'];
 
 const adapter = new GoogleSheetsAdapter();
@@ -49,8 +48,6 @@ interface DataState {
 
   bootstrap(): Promise<void>;
   signIn(): Promise<void>;
-  /** 画面を出さずに、再接続を試す（画面に戻ったとき、期限が近いときなど） */
-  retryConnect(): Promise<void>;
   createSheet(): Promise<void>;
   listSheets(): Promise<SheetFileInfo[]>;
   chooseSheet(id: string): Promise<void>;
@@ -218,10 +215,6 @@ export const useDataStore = create<DataState>()((set, get) => {
       await reconnect(true);
     },
 
-    async retryConnect() {
-      if (get().phase === 'needsAuth') await reconnect(false);
-    },
-
     async createSheet() {
       set({ phase: 'loading', message: null });
       try {
@@ -363,6 +356,8 @@ export const useDataStore = create<DataState>()((set, get) => {
         set({ saveStatus: 'offline' });
         return;
       }
+      // 別のタブを見ている間は、ログインの更新ができないので、保存を保留する（画面に戻ったときに保存する）
+      if (document.hidden && !hasValidToken()) return;
       if (flushing) return;
 
       flushing = true;
@@ -384,7 +379,6 @@ export const useDataStore = create<DataState>()((set, get) => {
         const id = adapter.getTargetId();
         if (id) void writeCache(id, get().snapshot, result.revision);
         if (!nothingLeft) scheduleFlush();
-        else if (result.remoteChanged) await load(false); // 他の端末の変更を取り込む
         return;
       }
 
@@ -442,7 +436,10 @@ export const useDataStore = create<DataState>()((set, get) => {
   };
 });
 
-/** 画面を離れるときの警告、通信の復旧・切断への対応 */
+/**
+ * 画面を離れるときの警告、通信の復旧・画面への復帰への対応。
+ * 保存先の読み込みは、アプリを開いたときだけ行う（通信量を抑えるため）。裏での自動の再読み込みは、しない。
+ */
 export function initDataGuards(): void {
   window.addEventListener('beforeunload', (e) => {
     const s = useDataStore.getState();
@@ -451,25 +448,17 @@ export function initDataGuards(): void {
       e.returnValue = '';
     }
   });
+  // 通信が戻ったとき：保存できていない変更があれば、保存する（読み込み直しはしない）
   window.addEventListener('online', () => {
     const s = useDataStore.getState();
-    if (s.phase !== 'ready') return;
-    if (s.saveStatus !== 'offline' && s.saveStatus !== 'error') return;
-    // 変更があれば保存、なければ保存先の最新を読み込み直す
-    if (!isEmptyChange(s.pending)) void s.flush();
-    else void s.reload();
+    if (s.phase === 'ready' && !isEmptyChange(s.pending)) void s.flush();
   });
-  // 画面に戻ったとき、接続が切れていれば、画面を出さずに再接続を試す
+  // このアプリの画面に戻ったとき：保留していた保存があれば、保存する
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') void useDataStore.getState().retryConnect();
+    if (document.visibilityState !== 'visible') return;
+    const s = useDataStore.getState();
+    if (s.phase === 'ready' && !isEmptyChange(s.pending) && s.saveStatus !== 'conflict') void s.flush();
   });
-  // トークンの期限が近づいたら、使っている間に、画面を出さずに更新を試す
-  window.setInterval(() => {
-    const left = tokenRemainingMs();
-    if (left !== null && left < TOKEN_REFRESH_MARGIN_MS && useDataStore.getState().phase === 'ready') {
-      void getAccessToken(false).catch(() => undefined);
-    }
-  }, 60_000);
   window.addEventListener('offline', () => {
     const s = useDataStore.getState();
     if (s.phase === 'ready') useDataStore.setState({ saveStatus: 'offline' });

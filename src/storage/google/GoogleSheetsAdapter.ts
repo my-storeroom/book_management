@@ -174,7 +174,6 @@ export class GoogleSheetsAdapter implements StorageAdapter {
     if (touched.length === 0) return { ok: true, revision: baseRevision, remoteChanged: false };
 
     const sheetIds = await this.ensureSheets();
-    const remoteRevision = await getRevision(id);
     const read = await this.readTables(touched);
 
     const plans = new Map<TableName, TablePlan>();
@@ -220,8 +219,8 @@ export class GoogleSheetsAdapter implements StorageAdapter {
     }
     if (deletes.length) await deleteRows(id, deletes);
 
-    const revision = await getRevision(id);
-    return { ok: true, revision, remoteChanged: remoteRevision !== baseRevision };
+    // 競合は、行ごとの版数・内容の比較で検知するので、保存先の更新日時の確認はしない（通信量を減らす）
+    return { ok: true, revision: baseRevision, remoteChanged: false };
   }
 }
 

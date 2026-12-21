@@ -5,6 +5,7 @@ import { forgottenBooks, ownershipSummary, recentBooks, releaseInfoStatus, upcom
 import { useScrollRestore } from '../hooks/useScrollRestore';
 import { useSessionFlag } from '../hooks/useSessionFlag';
 import { useDataStore } from '../state/dataStore';
+import { useNewReleases } from '../state/newReleases';
 import { useInAppNotify } from '../state/notifications';
 
 const INITIAL_COUNT = 5;
@@ -43,7 +44,7 @@ export function HomePage() {
   useScrollRestore('home', phase === 'ready');
 
   // 発売予定のお知らせが出ているときは、位置の復元より優先して、いちばん上を見せる（通知を見逃さないため）
-  const hasNotice = useInAppNotify((s) => s.lines.length > 0);
+  const hasNotice = useInAppNotify((s) => s.groups.length > 0);
   useEffect(() => {
     if (!hasNotice) return;
     const id = requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0, 0)));
@@ -55,6 +56,14 @@ export function HomePage() {
   const summary = useMemo(() => ownershipSummary(snapshot, today), [snapshot, today]);
   const recent = useMemo(() => recentBooks(snapshot), [snapshot]);
   const info = useMemo(() => releaseInfoStatus(snapshot), [snapshot]);
+
+  // 新刊の候補：作品がなくなったもの、すでに登録されたものは、表示しない
+  const nr = useNewReleases();
+  const newReleases = useMemo(() => {
+    const isbns = new Set(snapshot.books.filter((b) => b.isbn).map((b) => b.isbn as string));
+    const works = new Set(snapshot.works.filter((w) => !w.deletedAt && !w.mergedInto).map((w) => w.id));
+    return nr.candidates.filter((c) => works.has(c.workId) && !isbns.has(c.isbn));
+  }, [nr.candidates, snapshot]);
 
   return (
     <div>
@@ -72,6 +81,33 @@ export function HomePage() {
         </section>
       ) : (
         <>
+          {newReleases.length > 0 && (
+            <section className="panel panel-new">
+              <h2 className="panel-title">新刊情報（{newReleases.length}件）</h2>
+              <p className="panel-text">登録しているタイトルの新しい本が見つかりました。「追加」で、未所有の本として登録します（次回発売予定日も、自動で入力します）。</p>
+              <ul className="release-list">
+                {newReleases.map((c) => (
+                  <li key={c.isbn} className="new-row">
+                    <div className="new-main">
+                      <Link to={`/works/${c.workId}`} className="new-work">{c.workTitle}</Link>
+                      <span className="release-label">{c.volumeLabel ?? c.title}</span>
+                      <span className="release-label">
+                        {c.issuedText ? `刊行 ${c.issuedText}${c.dateIsApprox ? '（1日として登録）' : ''}` : '刊行日は不明'}
+                      </span>
+                    </div>
+                    <div className="button-row new-actions">
+                      <button type="button" onClick={() => nr.add(c.isbn)}>追加</button>
+                      <button type="button" className="secondary" onClick={() => nr.dismiss(c.isbn)}>無視</button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              {newReleases.length > 1 && (
+                <button type="button" className="link-button" onClick={nr.addAll}>すべて追加</button>
+              )}
+            </section>
+          )}
+
           <ReleaseSection title="発売予定（来月末まで）" flagKey="upcomingOpen" items={upcoming} empty="来月末までに発売予定の未所有の本はありません。" />
           <ReleaseSection title="買い忘れ候補" flagKey="forgottenOpen" items={forgotten} empty="発売日を過ぎた未所有の本はありません。" />
 
@@ -104,6 +140,7 @@ export function HomePage() {
             <h2 className="panel-title">発売情報の更新状況</h2>
             <dl className="info-list compact">
               <dt>最後に確認した日</dt><dd>{formatDateJa(info.lastChecked) ?? '-'}</dd>
+              <dt>新刊の最終チェック</dt><dd>{nr.lastRun ? formatDateJa(toDateString(new Date(nr.lastRun))) : '-'}</dd>
               <dt>継続中の作品の次回発売予定日</dt><dd>決まっている {info.withDate}件／未定 {info.undecided}件</dd>
             </dl>
             <p className="panel-text">発売情報は、作品の編集から手入力します。</p>

@@ -7,6 +7,7 @@ import { useDataStore } from '../state/dataStore';
 import { APP_VERSION } from '../config';
 import { readStartPage, START_PAGE_KEY, START_PAGES, type StartPage } from '../state/startPage';
 import { useInstallState } from '../pwa/install';
+import { AUTO_ADD_KEY, NEW_RELEASE_CHECK_KEY, settingOn, useNewReleases } from '../state/newReleases';
 import { browserPermission, NOTIFY_KEY, notifyEnabled, sendTestNotification, type PermissionState } from '../state/notifications';
 import { CONFIRM_OWNERSHIP_KEY, readConfirmOwnership } from '../state/registerStore';
 import type { SheetFileInfo } from '../storage/google/api';
@@ -70,6 +71,11 @@ export function SettingsPage() {
     setPermission((await Notification.requestPermission()) as PermissionState);
   };
   const install = useInstallState();
+  const nr = useNewReleases();
+  const checkOn = settingOn(NEW_RELEASE_CHECK_KEY, true);
+  const autoAdd = settingOn(AUTO_ADD_KEY, false);
+  const toggleSetting = (key: string, current: boolean) =>
+    s.edit('settings', [{ key, value: current ? 'OFF' : 'ON', updatedAt: new Date().toISOString() }]);
   const [testResult, setTestResult] = useState<string | null>(null);
   const runTestNotification = async () => {
     setTestResult((await sendTestNotification()) ? 'テスト通知を送りました。通知が見えるか、確認してください。' : '通知を送れませんでした。ブラウザの通知を許可しているか、確認してください。');
@@ -227,6 +233,29 @@ export function SettingsPage() {
             <span>登録済みで未所有の本を読み取ったとき、所有に変更する前に確認する</span>
           </label>
           <p className="panel-text">オフにすると、取得した情報に違いがない場合は、確認せずに所有へ変更します。</p>
+        </section>
+      )}
+
+      {s.phase === 'ready' && (
+        <section className="panel">
+          <h2 className="panel-title">新刊チェック</h2>
+          <label className="check-row">
+            <input type="checkbox" checked={checkOn} onChange={() => toggleSetting(NEW_RELEASE_CHECK_KEY, checkOn)} />
+            <span>アプリを開いたときに、登録タイトルの新刊を確認する</span>
+          </label>
+          <label className="check-row">
+            <input type="checkbox" checked={autoAdd} onChange={() => toggleSetting(AUTO_ADD_KEY, autoAdd)} />
+            <span>見つかった新刊を、確認せずに、未所有の本として自動で追加する</span>
+          </label>
+          <p className="panel-text">
+            対象は、ステータスが「継続中」「休載・休刊」「不明」の作品です。作品名で国会図書館のデータを検索し、登録済みの最大の巻より新しい巻や、未来の日付の本を探します。1回の起動で確認するのは数作品までで、同じ作品は1日に1回程度です。アプリを閉じている間は確認できません。データベースへの掲載は、発売の少し前になることがあります。
+          </p>
+          <div className="button-row">
+            <button type="button" className="secondary" disabled={nr.running} onClick={() => void nr.run(true)}>
+              {nr.running && nr.progress ? `確認中…（${nr.progress.done}/${nr.progress.total}）` : '今すぐ新刊をチェック'}
+            </button>
+          </div>
+          {nr.message && <p className="panel-text">{nr.message}</p>}
         </section>
       )}
 

@@ -10,6 +10,7 @@ import type { Book } from '../domain/types';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ManageMenuDialog } from '../components/ManageMenuDialog';
 import { MoveBooksDialog } from '../components/MoveBooksDialog';
+import { WebSearchDialog } from '../components/WebSearchDialog';
 import { SeriesImportDialog } from '../components/SeriesImportDialog';
 import { useScrollRestore } from '../hooks/useScrollRestore';
 import { useDataStore } from '../state/dataStore';
@@ -50,6 +51,7 @@ export function WorkDetailPage() {
   const [deletingWork, setDeletingWork] = useState(false);
   const [moving, setMoving] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [webSearch, setWebSearch] = useState(false);
   const edit = useDataStore((s) => s.edit);
   const navigate = useNavigate();
   const today = toDateString(new Date());
@@ -108,6 +110,7 @@ export function WorkDetailPage() {
           <p className="detail-count">所有冊数／総冊数　<OwnedCount owned={counts.owned} total={counts.total} /></p>
           <div className="button-row">
             <Link to={`/works/${work.id}/edit`} className="button-link">作品情報を編集</Link>
+            <button type="button" className="secondary" onClick={() => setWebSearch(true)}>Webで新刊発売日を調べる</button>
           </div>
 
           {work.coverUrl && <img className="cover" src={work.coverUrl} alt="" onError={(e) => { e.currentTarget.style.display = 'none'; }} />}
@@ -184,6 +187,7 @@ export function WorkDetailPage() {
           onCancel={() => setDeletingWork(false)}
         />
       )}
+      {webSearch && <WebSearchDialog work={work} onClose={() => setWebSearch(false)} />}
       {menu && (
         <ManageMenuDialog
           onMerge={() => navigate(`/works/${work.id}/merge`)}

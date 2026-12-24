@@ -7,7 +7,8 @@ import { useDataStore } from '../state/dataStore';
 import { APP_VERSION } from '../config';
 import { readStartPage, START_PAGE_KEY, START_PAGES, type StartPage } from '../state/startPage';
 import { useInstallState } from '../pwa/install';
-import { AUTO_ADD_KEY, NEW_RELEASE_CHECK_KEY, settingOn, useNewReleases } from '../state/newReleases';
+import { checkTargets } from '../domain/newReleases';
+import { AUTO_ADD_KEY, NEW_RELEASE_CHECK_KEY, settingOn, useNewReleases, type CheckStatus } from '../state/newReleases';
 import { browserPermission, NOTIFY_KEY, notifyEnabled, sendTestNotification, type PermissionState } from '../state/notifications';
 import { CONFIRM_OWNERSHIP_KEY, readConfirmOwnership } from '../state/registerStore';
 import type { SheetFileInfo } from '../storage/google/api';
@@ -74,6 +75,14 @@ export function SettingsPage() {
   const nr = useNewReleases();
   const checkOn = settingOn(NEW_RELEASE_CHECK_KEY, true);
   const autoAdd = settingOn(AUTO_ADD_KEY, false);
+  const statusText: Record<CheckStatus, string> = {
+    none: '新刊なし', found: '新刊あり', timeout: '時間切れ', network: '通信エラー', rate: 'アクセス制限', parse: '読み取りエラー',
+  };
+  const checkTime = (iso: string) => {
+    const d = new Date(iso);
+    const p2 = (n: number) => String(n).padStart(2, '0');
+    return `${d.getMonth() + 1}/${d.getDate()} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+  };
   const toggleSetting = (key: string, current: boolean) =>
     s.edit('settings', [{ key, value: current ? 'OFF' : 'ON', updatedAt: new Date().toISOString() }]);
   const [testResult, setTestResult] = useState<string | null>(null);
@@ -256,6 +265,22 @@ export function SettingsPage() {
             </button>
           </div>
           {nr.message && <p className="panel-text">{nr.message}</p>}
+          <details className="control-details">
+            <summary>作品ごとの確認の結果</summary>
+            <ul className="result-list">
+              {checkTargets(s.snapshot).map((w) => {
+                const r = nr.results[w.id];
+                return (
+                  <li key={w.id}>
+                    <span className="result-title">{w.title}</span>
+                    <span className={r && (r.status === 'none' || r.status === 'found') ? 'result-ok' : 'result-ng'}>
+                      {r ? `${statusText[r.status]}${r.status === 'found' ? `（${r.found}件）` : ''}　${checkTime(r.at)}` : '未確認'}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </details>
         </section>
       )}
 

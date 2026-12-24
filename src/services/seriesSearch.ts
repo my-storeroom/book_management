@@ -1,8 +1,8 @@
 import type { RawSeriesItem } from '../domain/series';
 
 export class SeriesSearchError extends Error {
-  readonly code: 'rate' | 'network' | 'parse';
-  constructor(code: 'rate' | 'network' | 'parse', message: string) {
+  readonly code: 'rate' | 'network' | 'timeout' | 'parse';
+  constructor(code: 'rate' | 'network' | 'timeout' | 'parse', message: string) {
     super(message);
     this.code = code;
   }
@@ -10,6 +10,13 @@ export class SeriesSearchError extends Error {
 
 const TIMEOUT_MS = 15000;
 export const NDL_PAGE_SIZE = 200;
+
+export interface FetchOptions {
+  /** 取得する件数の上限 */
+  count?: number;
+  /** 1回の問い合わせの、時間切れまでの時間（ミリ秒） */
+  timeoutMs?: number;
+}
 
 /**
  * 国立国会図書館サーチ（OpenSearch）で、タイトルから図書を探す。
@@ -23,10 +30,10 @@ export interface SeriesFetchResult {
   truncated: boolean;
 }
 
-async function fetchOnce(title: string, extra: string): Promise<RawSeriesItem[]> {
-  const url = `https://ndlsearch.ndl.go.jp/api/opensearch?title=${encodeURIComponent(title)}&cnt=${NDL_PAGE_SIZE}${extra}`;
+async function fetchOnce(title: string, extra: string, opts: FetchOptions): Promise<RawSeriesItem[]> {
+  const url = `https://ndlsearch.ndl.go.jp/api/opensearch?title=${encodeURIComponent(title)}&cnt=${opts.count ?? NDL_PAGE_SIZE}${extra}`;
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs ?? TIMEOUT_MS);
 
   let text: string;
   try {
@@ -39,7 +46,9 @@ async function fetchOnce(title: string, extra: string): Promise<RawSeriesItem[]>
   } catch (e) {
     if (e instanceof SeriesSearchError) throw e;
     const timeout = e instanceof DOMException && e.name === 'AbortError';
-    throw new SeriesSearchError('network', timeout ? '時間がかかりすぎています。もう一度お試しください。' : '通信できませんでした。接続を確認してください。');
+    throw timeout
+      ? new SeriesSearchError('timeout', '時間がかかりすぎています。もう一度お試しください。')
+      : new SeriesSearchError('network', '通信できませんでした。接続を確認してください。');
   } finally {
     clearTimeout(timer);
   }
@@ -67,11 +76,12 @@ async function fetchOnce(title: string, extra: string): Promise<RawSeriesItem[]>
   return items;
 }
 
-export async function fetchSeriesFromNdl(title: string): Promise<SeriesFetchResult> {
+export async function fetchSeriesFromNdl(title: string, opts: FetchOptions = {}): Promise<SeriesFetchResult> {
+  const count = opts.count ?? NDL_PAGE_SIZE;
   let items: RawSeriesItem[] = [];
   for (const extra of ATTEMPTS) {
-    items = await fetchOnce(title, extra);
+    items = await fetchOnce(title, extra, opts);
     if (items.length > 0) break;
   }
-  return { items, truncated: items.length >= NDL_PAGE_SIZE };
+  return { items, truncated: items.length >= count };
 }

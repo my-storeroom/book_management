@@ -15,10 +15,21 @@ const K_CANDIDATES = 'bm.nr.candidates';
 const K_DISMISSED = 'bm.nr.dismissed';
 const K_NOTIFIED = 'bm.nr.notified';
 const K_LAST_RUN = 'bm.nr.lastRun';
+const K_RESULTS = 'bm.nr.results';
 
 const AUTO_LIMIT = 8; // アプリを開いたときの自動の確認：1回に確認する作品の数
 const MANUAL_LIMIT = 30; // 手動の確認
 const REQUEST_GAP_MS = 1500; // 国会図書館のアクセス制限（429）を避けるため、間隔を空ける
+const CHECK_FETCH = { count: 100, timeoutMs: 30000 }; // 新刊の確認は、件数を減らして、時間切れを長めにする
+const MAX_CONSECUTIVE_FAILURES = 3; // 通信が不安定なときに、延々と待たないように、続けて3作品で失敗したら止める
+
+/** 作品ごとの、最後の確認の結果（設定画面に出す） */
+export type CheckStatus = 'none' | 'found' | 'timeout' | 'network' | 'rate' | 'parse';
+export interface CheckResult {
+  at: string;
+  status: CheckStatus;
+  found: number;
+}
 
 function read<T>(key: string, fallback: T): T {
   try { return JSON.parse(localStorage.getItem(key) ?? 'null') ?? fallback; } catch { return fallback; }
@@ -80,6 +91,8 @@ interface NewReleaseState {
   running: boolean;
   progress: { done: number; total: number } | null;
   message: string | null;
+  /** 作品ごとの、最後の確認の結果 */
+  results: Record<string, CheckResult>;
 
   run(manual: boolean): Promise<void>;
   add(isbn: string): void;
@@ -99,6 +112,7 @@ export const useNewReleases = create<NewReleaseState>()((set, get) => {
     running: false,
     progress: null,
     message: null,
+    results: read<Record<string, CheckResult>>(K_RESULTS, {}),
 
     async run(manual) {
       const data = useDataStore.getState();
@@ -109,7 +123,9 @@ export const useNewReleases = create<NewReleaseState>()((set, get) => {
       const now = new Date();
       const today = toDateString(now);
       const checked = read<Record<string, string>>(K_CHECKED, {});
-      const batch = pickCheckBatch(checkTargets(data.snapshot), checked, now, manual ? MANUAL_LIMIT : AUTO_LIMIT, manual);
+      const results = { ...get().results };
+      const attempted = Object.fromEntries(Object.entries(results).map(([id, r]) => [id, r.at]));
+      const batch = pickCheckBatch(checkTargets(data.snapshot), checked, now, manual ? MANUAL_LIMIT : AUTO_LIMIT, manual, attempted);
       if (batch.length === 0) {
         if (manual) set({ message: '確認する作品がありません（継続中・休載・休刊・不明の作品が対象です）。' });
         return;
@@ -117,19 +133,36 @@ export const useNewReleases = create<NewReleaseState>()((set, get) => {
 
       set({ running: true, message: null, progress: { done: 0, total: batch.length } });
       const found: NewReleaseCandidate[] = [];
+      let okCount = 0;
+      let failed = 0;
+      let consecutive = 0;
       let stopped: string | null = null;
+
+      const record = (id: string, status: CheckStatus, count: number) => {
+        results[id] = { at: new Date().toISOString(), status, found: count };
+        write(K_RESULTS, results);
+        set({ results: { ...results } });
+      };
 
       for (let i = 0; i < batch.length; i++) {
         const work = batch[i];
         try {
-          const { items } = await fetchSeriesFromNdl(work.title);
+          const { items } = await fetchSeriesFromNdl(work.title, CHECK_FETCH);
           checked[work.id] = new Date().toISOString();
           write(K_CHECKED, checked);
-          found.push(...findNewReleases(work, items, useDataStore.getState().snapshot, today, new Date().toISOString()));
+          const list = findNewReleases(work, items, useDataStore.getState().snapshot, today, new Date().toISOString());
+          found.push(...list);
+          record(work.id, list.length > 0 ? 'found' : 'none', list.length);
+          okCount += 1;
+          consecutive = 0;
         } catch (e) {
-          // アクセス制限や通信エラーのときは、そこで止める（残りは次の機会に確認する）
-          stopped = e instanceof SeriesSearchError ? e.message : '新刊を確認できませんでした。';
-          break;
+          const code = e instanceof SeriesSearchError ? e.code : 'network';
+          record(work.id, code, 0);
+          failed += 1;
+          consecutive += 1;
+          // アクセス制限（429）は、そこで止める。時間切れ・通信エラーは、その作品だけ飛ばして続ける
+          if (code === 'rate') { stopped = 'アクセスが集中しているため、途中で止めました'; break; }
+          if (consecutive >= MAX_CONSECUTIVE_FAILURES) { stopped = '続けて失敗したため、途中で止めました'; break; }
         }
         set({ progress: { done: i + 1, total: batch.length } });
         if (i < batch.length - 1) await sleep(REQUEST_GAP_MS);
@@ -139,7 +172,8 @@ export const useNewReleases = create<NewReleaseState>()((set, get) => {
       const listed = new Set(get().candidates.map((c) => c.isbn));
       const fresh = found.filter((c, i) => !dismissed.has(c.isbn) && !listed.has(c.isbn) && found.findIndex((x) => x.isbn === c.isbn) === i);
 
-      let summary = `${batch.length}作品を確認しました。`;
+      let summary = `${okCount}作品を確認しました。`;
+      if (failed > 0) summary += `（${failed}作品は、確認できませんでした）`;
       if (fresh.length > 0) {
         if (settingOn(AUTO_ADD_KEY, false)) {
           const n = addToLibrary(fresh);
@@ -155,10 +189,10 @@ export const useNewReleases = create<NewReleaseState>()((set, get) => {
             void deliverNotice('新刊情報', lines.map(describe));
           }
         }
-      } else {
+      } else if (okCount > 0) {
         summary += '新しい本は、見つかりませんでした。';
       }
-      if (stopped) summary += `（${stopped}）`;
+      if (stopped) summary += `${stopped}。`;
 
       write(K_LAST_RUN, new Date().toISOString());
       set({ running: false, progress: null, lastRun: new Date().toISOString(), message: summary });

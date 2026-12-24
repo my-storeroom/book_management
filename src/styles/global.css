@@ -318,3 +318,11 @@ button.danger-solid { background: var(--danger); border-color: var(--danger); co
 @media (min-width: 640px) {
   .new-row { flex-direction: row; justify-content: space-between; align-items: center; }
 }
+
+/* Web検索・確認の結果 */
+.chip-row { margin-top: 0; }
+.result-list { list-style: none; margin: 8px 0 0; padding: 0; font-size: 0.875rem; }
+.result-list li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.result-title { overflow-wrap: anywhere; min-width: 0; }
+.result-ok { color: #1e6b3a; white-space: nowrap; }
+.result-ng { color: var(--danger); white-space: nowrap; }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { WebSearchDialog } from '../components/WebSearchDialog';
 import { toDateString } from '../domain/date';
 import { WORK_STATUSES, type Work, type WorkStatus } from '../domain/types';
 import { useDataStore } from '../state/dataStore';
@@ -54,6 +55,7 @@ export function WorkEditPage() {
   const phase = useDataStore((s) => s.phase);
   const work = useDataStore((s) => s.snapshot.works.find((w) => w.id === workId && !w.deletedAt && !w.mergedInto));
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [webSearch, setWebSearch] = useState(false);
   const draftRef = useRef<Draft | null>(null);
 
   useEffect(() => {
@@ -130,8 +132,12 @@ export function WorkEditPage() {
         </label>
         <label className="field"><span>次回発売予定の巻数・巻名</span><input {...text('nextReleaseVolume')} /></label>
       </div>
+      <div className="button-row">
+        <button type="button" className="secondary" onClick={() => setWebSearch(true)}>Webで新刊発売日を調べる</button>
+      </div>
       <label className="field"><span>発売情報メモ</span><textarea rows={3} {...text('releaseNote')} /></label>
       <label className="field"><span>作品メモ</span><textarea rows={4} {...text('note')} /></label>
+      {webSearch && <WebSearchDialog work={work} onClose={() => setWebSearch(false)} />}
     </div>
   );
 }

@@ -27,7 +27,9 @@ export function checkTargets(snapshot: Snapshot): Work[] {
 }
 
 /**
- * 今回確認する作品を選ぶ。最後に確認してから間隔が空いたものを、確認が古い順（未確認が先）に、limit 件まで。
+ * 今回確認する作品を選ぶ。最後に確認できてから間隔が空いたものを、limit 件まで。
+ * 順番は、「最後に試した日時」が古い順（一度も試していないものが先）。
+ * 確認に失敗した作品は、「試した」日時だけが新しくなるので、次回は後ろに回り、同じ作品で止まり続けない。
  * force（手動の確認）のときは、間隔にかかわらず選ぶ。
  */
 export function pickCheckBatch(
@@ -36,11 +38,13 @@ export function pickCheckBatch(
   now: Date,
   limit: number,
   force = false,
+  lastAttempted: Readonly<Record<string, string>> = {},
 ): Work[] {
   const limitMs = CHECK_INTERVAL_HOURS * 60 * 60 * 1000;
+  const latest = (id: string) => [lastChecked[id], lastAttempted[id]].filter(Boolean).sort().at(-1) ?? '';
   return targets
     .filter((w) => force || !lastChecked[w.id] || now.getTime() - new Date(lastChecked[w.id]).getTime() >= limitMs)
-    .sort((a, b) => (lastChecked[a.id] ?? '').localeCompare(lastChecked[b.id] ?? '') || a.title.localeCompare(b.title, 'ja'))
+    .sort((a, b) => latest(a.id).localeCompare(latest(b.id)) || a.title.localeCompare(b.title, 'ja'))
     .slice(0, limit);
 }
 

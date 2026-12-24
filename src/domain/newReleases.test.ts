@@ -37,6 +37,15 @@ describe('checkTargets / pickCheckBatch', () => {
     expect(pickCheckBatch(targets, last, now, 2).map((w) => w.id)).toEqual(['d', 'c']);
     expect(pickCheckBatch(targets, last, now, 10, true).map((w) => w.id)).toEqual(['d', 'c', 'a', 'b']); // 手動は間隔を無視
   });
+
+  it('確認に失敗した作品は、次回は後ろに回る（同じ作品で止まり続けない）', () => {
+    const targets = [work('a', { title: 'A' }), work('b', { title: 'B' }), work('c', { title: 'C' })];
+    const now = new Date('2026-12-20T00:00:00Z');
+    // a は、先に試して失敗した（確認はできていない）。b・c は、まだ試していない
+    const attempted = { a: '2026-12-20T00:00:00Z' };
+    expect(pickCheckBatch(targets, {}, now, 10, false, attempted).map((w) => w.id)).toEqual(['b', 'c', 'a']);
+    expect(pickCheckBatch(targets, {}, now, 1, false, attempted).map((w) => w.id)).toEqual(['b']);
+  });
 });
 
 describe('findNewReleases', () => {

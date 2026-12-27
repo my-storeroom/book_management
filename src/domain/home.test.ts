@@ -52,8 +52,8 @@ describe('ホーム画面', () => {
     expect(forgottenBooks(s, TODAY).map((i) => i.key)).toEqual(['b:b2', 'b:b5']);
   });
 
-  it('所有状況：総作品数（削除済みを除く）、所有冊数、未所有冊数（発売前は含めない）', () => {
-    expect(ownershipSummary(s, TODAY)).toEqual({ works: 3, owned: 0, unowned: 3 });
+  it('所有状況：総作品数（削除済みを除く）、所持している冊数の総数（発売前の予約分を含む）、未所有冊数（発売前は含めない）', () => {
+    expect(ownershipSummary(s, TODAY)).toEqual({ works: 3, owned: 1, unowned: 3 });
   });
 
   it('最近追加した書籍：登録が新しい順に5冊', () => {

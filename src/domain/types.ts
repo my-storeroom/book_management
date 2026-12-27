@@ -1,7 +1,7 @@
 // シート定義書（案）に対応するデータ型。
 // 空欄は null、日付は 'YYYY-MM-DD'、日時は UTC の ISO 8601 文字列。
 
-export const WORK_STATUSES = ['継続中', '完結', '休載・休刊', '打ち切り・終了', '不明'] as const;
+export const WORK_STATUSES = ['継続中', '完結', '休載・休刊', '打ち切り・終了', '不明', '単発'] as const;
 export type WorkStatus = (typeof WORK_STATUSES)[number];
 
 export const OWN_STATES = ['所有', '未所有'] as const;

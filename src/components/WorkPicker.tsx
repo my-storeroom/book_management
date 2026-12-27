@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { normalizeTitle, toHiragana } from '../domain/titleMatch';
+import { compareWorks } from '../domain/workSort';
 import type { Work } from '../domain/types';
 
 const norm = (s: string) => toHiragana(normalizeTitle(s));
@@ -11,7 +12,7 @@ export function WorkPicker({ works, value, onChange }: { works: readonly Work[];
     const key = norm(q);
     return works
       .filter((w) => !key || norm(`${w.title}${w.titleKana ?? ''}${w.aliases ?? ''}`).includes(key))
-      .sort((a, b) => (a.titleKana ?? a.title).localeCompare(b.titleKana ?? b.title, 'ja'))
+      .sort(compareWorks)
       .slice(0, 100);
   }, [works, q]);
 

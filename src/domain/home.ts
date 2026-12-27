@@ -66,12 +66,16 @@ export function forgottenBooks(snapshot: Snapshot, today: string): UpcomingItem[
     .sort((a, b) => b.date.localeCompare(a.date) || a.workTitle.localeCompare(b.workTitle, 'ja'));
 }
 
-/** 所有状況（10-4） */
+/**
+ * 所有状況（10-4）。
+ *  - owned：所持している冊数の総数（発売前の予約分も含む）
+ *  - unowned：未所有の冊数（発売済みで、まだ持っていない本。発売前は含めない）
+ */
 export function ownershipSummary(snapshot: Snapshot, today: string): { works: number; owned: number; unowned: number } {
   const works = snapshot.works.filter(activeWork);
   const books = activeBooks(snapshot).map((x) => x.book);
   const c = countBooks(books, today);
-  return { works: works.length, owned: c.owned, unowned: c.unowned };
+  return { works: works.length, owned: books.filter((b) => b.ownState === '所有').length, unowned: c.unowned };
 }
 
 export interface RecentBook {

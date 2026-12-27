@@ -64,6 +64,8 @@ describe('worksView', () => {
     expect(ids(filterRows(rows, { ...DEFAULT_PARAMS, own: 'unowned' }))).toEqual(['a']);
     expect(ids(filterRows(rows, { ...DEFAULT_PARAMS, date: 'set' })).sort()).toEqual(['b', 'c']);
     expect(ids(filterRows(rows, { ...DEFAULT_PARAMS, status: '完結' }))).toEqual(['a']);
+    // 「発売予定日が未定」には、続刊なしの完結（a）を含めない
+    expect(ids(filterRows(rows, { ...DEFAULT_PARAMS, date: 'unset' })).sort()).toEqual(['d']);
     expect(ids(filterRows(rows, { ...DEFAULT_PARAMS, date: 'set', q: 'カタ' }))).toEqual(['c']);
   });
 

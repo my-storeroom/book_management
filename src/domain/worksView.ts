@@ -1,5 +1,7 @@
 import { countBooks } from './counts';
+import { hasNoSequel } from './status';
 import { toHiragana } from './titleMatch';
+import { workSortKey } from './workSort';
 import { WORK_STATUSES, type Snapshot, type Work, type WorkStatus } from './types';
 
 export type SortKey = 'title' | 'release' | 'author' | 'publisher' | 'owned';
@@ -53,7 +55,10 @@ export function toSearchParams(p: ListParams): URLSearchParams {
 
 export interface WorkRow {
   work: Work;
+  /** 所有冊数（発売前を除く。一覧の「所有冊数／総冊数」用） */
   owned: number;
+  /** 所持している冊数すべて（発売前の予約分を含む） */
+  ownedAll: number;
   total: number;
   unowned: number;
   nextDate: string | null;
@@ -77,7 +82,9 @@ export function buildRows(snapshot: Snapshot, today: string): WorkRow[] {
   return snapshot.works
     .filter((w) => !w.deletedAt && !w.mergedInto)
     .map((work) => {
-      const c = countBooks(byWork.get(work.id) ?? [], today);
+      const mine = byWork.get(work.id) ?? [];
+      const c = countBooks(mine, today);
+      const ownedAll = mine.filter((b) => b.ownState === '所有').length;
       const nextDate = work.nextReleaseDate;
       const group: WorkRow['group'] = nextDate
         ? 1
@@ -87,9 +94,9 @@ export function buildRows(snapshot: Snapshot, today: string): WorkRow[] {
             ? 2
             : 3;
       return {
-        work, owned: c.owned, total: c.total, unowned: c.unowned, nextDate, group,
+        work, owned: c.owned, ownedAll, total: c.total, unowned: c.unowned, nextDate, group,
         searchText: norm([work.title, work.titleKana, work.author, work.publisher, work.aliases].filter(Boolean).join(' ')),
-        titleKey: norm(work.titleKana ?? work.title),
+        titleKey: workSortKey(work),
       };
     });
 }
@@ -101,7 +108,8 @@ export function filterRows(rows: readonly WorkRow[], p: ListParams): WorkRow[] {
     if (p.own === 'unowned' && r.unowned <= 0) return false;
     if (p.own === 'owned' && r.owned <= 0) return false;
     if (p.date === 'set' && !r.nextDate) return false;
-    if (p.date === 'unset' && r.nextDate) return false;
+    // 「未定」は、続刊が出る可能性があって、日付がないもの（完結・打ち切り・終了・単発は、続刊なしなので含めない）
+    if (p.date === 'unset' && (r.nextDate || hasNoSequel(r.work.status))) return false;
     if (p.status && r.work.status !== p.status) return false;
     return true;
   });

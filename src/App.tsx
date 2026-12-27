@@ -20,6 +20,7 @@ import { WorksPage } from './pages/WorksPage';
 import { useDataStore } from './state/dataStore';
 import { runAutoNewReleaseCheck } from './state/newReleases';
 import { runNotifications } from './state/notifications';
+import { loadListSearch } from './state/listLocation';
 import { readStartPage, START_PAGES } from './state/startPage';
 import { useNoticeStore } from './state/notice';
 import { APP_VERSION } from './config';
@@ -110,7 +111,7 @@ function Layout() {
     <div className="app">
       <nav className="nav" aria-label="メインメニュー">
         {NAV_ITEMS.map((item) => (
-          <NavLink key={item.to} to={item.to} end={item.end} className="nav-link">
+          <NavLink key={item.to} to={item.to === '/works' ? { pathname: '/works', search: loadListSearch() } : item.to} end={item.end} className="nav-link">
             {item.label}
           </NavLink>
         ))}

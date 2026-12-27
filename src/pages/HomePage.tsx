@@ -115,7 +115,7 @@ export function HomePage() {
             <h2 className="panel-title">所有状況</h2>
             <dl className="summary-grid">
               <div><dt>総作品数</dt><dd>{summary.works}</dd></div>
-              <div><dt>所有冊数</dt><dd>{summary.owned}</dd></div>
+              <div><dt>所持総冊数</dt><dd>{summary.owned}</dd></div>
               <div><dt>未所有冊数</dt><dd>{summary.unowned}</dd></div>
             </dl>
           </section>

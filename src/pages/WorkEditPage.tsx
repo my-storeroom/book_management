@@ -127,11 +127,12 @@ export function WorkEditPage() {
       </label>
       <label className="field"><span>別名・検索キーワード（複数ある場合は | で区切る）</span><input {...text('aliases')} /></label>
       <div className="field-row">
-        <label className="field"><span>次回発売予定日（空欄で「発売日未定」）</span>
+        <label className="field"><span>次回発売予定日</span>
           <input type="date" value={draft.nextReleaseDate} onChange={(e) => setField('nextReleaseDate', e.target.value, true)} />
         </label>
         <label className="field"><span>次回発売予定の巻数・巻名</span><input {...text('nextReleaseVolume')} /></label>
       </div>
+      <p className="panel-text">次回発売予定日が空欄のときは、完結・打ち切り・終了・単発の作品は「続刊なし」、それ以外は「発売日未定」と表示されます。完結のあとに、短編集や外伝が出るときは、日付を入れてください。</p>
       <div className="button-row">
         <button type="button" className="secondary" onClick={() => setWebSearch(true)}>Webで新刊発売日を調べる</button>
       </div>

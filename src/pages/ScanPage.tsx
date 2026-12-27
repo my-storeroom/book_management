@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { normalizeIsbn } from '../domain/isbn';
+import { compareWorks } from '../domain/workSort';
 import { describeTarget, findExistingByIsbn } from '../domain/registration';
 import type { OwnState } from '../domain/types';
 import { DuplicateDialog } from '../components/DuplicateDialog';
@@ -104,7 +105,7 @@ function ItemCard({ item }: { item: ItemState }) {
     setIsbnText(n.isbn13);
     if (n.isbn13 !== item.isbn) update(item.id, { isbn: n.isbn13 });
   };
-  const works = snapshot.works.filter((w) => !w.deletedAt && !w.mergedInto).sort((a, b) => a.title.localeCompare(b.title, 'ja'));
+  const works = snapshot.works.filter((w) => !w.deletedAt && !w.mergedInto).sort(compareWorks);
   const target = describeTarget(item, snapshot);
   const existing = findExistingByIsbn(snapshot, item.isbn);
   const choice = item.workChoice;

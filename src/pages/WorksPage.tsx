@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Pagination } from '../components/Pagination';
 import { OwnedCount } from '../components/OwnedCount';
-import { formatDateJa, toDateString } from '../domain/date';
+import { toDateString } from '../domain/date';
+import { nextReleaseText } from '../domain/status';
 import { WORK_STATUSES } from '../domain/types';
 import {
   buildRows, filterRows, parseParams, sortRows, toSearchParams, totalPages,
@@ -11,14 +12,13 @@ import {
 import { usePerPage } from '../hooks/usePerPage';
 import { useScrollRestore } from '../hooks/useScrollRestore';
 import { useDataStore } from '../state/dataStore';
-import { saveListSearch } from '../state/listLocation';
+import { loadListSearch, saveListSearch } from '../state/listLocation';
 
 const SORT_LABELS: Record<SortKey, string> = {
   title: '作品タイトル（五十音）', release: '発売予定日', author: '作者', publisher: '出版社', owned: '所有冊数',
 };
 
 const dash = (v: string | null) => v || '-';
-const dateText = (v: string | null) => formatDateJa(v) ?? '発売日未定';
 
 export function WorksPage() {
   const [sp, setSp] = useSearchParams();
@@ -35,6 +35,7 @@ export function WorksPage() {
     [rows, params],
   );
 
+  const ownedSum = useMemo(() => filtered.reduce((n, r) => n + r.ownedAll, 0), [filtered]);
   const last = totalPages(filtered.length, perPage);
   const page = Math.min(params.page, last);
   const pageRows = filtered.slice((page - 1) * perPage, page * perPage);
@@ -53,6 +54,16 @@ export function WorksPage() {
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q]);
+
+  // 作品一覧を、条件なしで開いたとき（メニューや初期画面から）は、前に使った条件を戻す（ブラウザを閉じるまで覚えている）
+  const conditionsRestored = useRef(false);
+  useEffect(() => {
+    if (conditionsRestored.current) return;
+    conditionsRestored.current = true;
+    const saved = loadListSearch();
+    if (sp.toString() === '' && saved) setSp(new URLSearchParams(saved), { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // ページを移動したときは先頭に戻す。ただし、最初の表示では、前回のスクロール位置を復元する
   const firstPage = useRef(true);
@@ -132,7 +143,7 @@ export function WorksPage() {
           </div>
         </details>
         <div className="list-meta">
-          <span>{filtered.length}件</span>
+          <span>{filtered.length}件（所持 {ownedSum}冊）</span>
           {!isDefault && (
             <button type="button" className="link-button" onClick={() => setSp(new URLSearchParams(), { replace: true })}>
               初期状態に戻す
@@ -163,7 +174,7 @@ export function WorksPage() {
               <tr key={r.work.id} onClick={() => open(r.work.id)}>
                 <td className="cell-title"><Link to={`/works/${r.work.id}`} onClick={(e) => e.stopPropagation()}>{r.work.title}</Link></td>
                 <td>{r.work.status}</td>
-                <td>{dateText(r.nextDate)}</td>
+                <td>{nextReleaseText(r.work)}</td>
                 <td><OwnedCount owned={r.owned} total={r.total} /></td>
                 <td className="cell-sub">{dash(r.work.author)}</td>
                 <td className="cell-sub">{dash(r.work.publisher)}</td>
@@ -185,7 +196,7 @@ function WorkCard({ row }: { row: WorkRow }) {
       <Link to={`/works/${work.id}`} className="work-card">
         <div className="work-card-main">
           <span className="work-card-title">{work.title}</span>
-          <span className="work-card-line">{work.status}　{dateText(row.nextDate)}</span>
+          <span className="work-card-line">{work.status}　{nextReleaseText(work)}</span>
           <span className="work-card-sub">{[work.author, work.publisher].filter(Boolean).join(' ／ ') || '-'}</span>
         </div>
         <OwnedCount owned={row.owned} total={row.total} />

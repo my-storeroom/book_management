@@ -7,6 +7,7 @@ import {
   defaultMergeFields, findDuplicates, mergeMovingBooks, planMerge, type DupChoice, type MergeFields,
 } from '../domain/operations';
 import { normalizeTitle, toHiragana } from '../domain/titleMatch';
+import { compareWorks } from '../domain/workSort';
 import { WORK_STATUSES, type WorkStatus } from '../domain/types';
 import { useDataStore } from '../state/dataStore';
 import { useNoticeStore } from '../state/notice';
@@ -38,7 +39,7 @@ export function MergePage() {
     return snapshot.works
       .filter((w) => w.id !== workId && !w.deletedAt && !w.mergedInto)
       .filter((w) => !key || norm(`${w.title}${w.titleKana ?? ''}${w.aliases ?? ''}${w.author ?? ''}`).includes(key))
-      .sort((a, b) => (a.titleKana ?? a.title).localeCompare(b.titleKana ?? b.title, 'ja'))
+      .sort(compareWorks)
       .slice(0, 100);
   }, [snapshot.works, workId, q]);
 
@@ -150,7 +151,7 @@ export function MergePage() {
             <section className="panel">
               <h2 className="panel-title">統合後の作品情報</h2>
               {allSingle && <p className="panel-text">すべて単巻の作品です。統合後のタイトルを、新しく入力できます。</p>}
-              <p className="panel-text">初期値は、統合先の情報をもとにしています。自由に直せます。</p>
+              <p className="panel-text">初期値は、統合先の情報をもとにしています（次回発売予定日は、日付が遠い方）。自由に直せます。</p>
               <label className="field"><span>作品タイトル（必須）</span>
                 <input value={fields.title} onChange={(e) => setField('title', e.target.value)} /></label>
               <label className="field"><span>ふりがな</span>
@@ -168,7 +169,7 @@ export function MergePage() {
               <label className="field"><span>別名・検索キーワード（| で区切る）</span>
                 <input value={fields.aliases ?? ''} onChange={(e) => setField('aliases', nul(e.target.value))} /></label>
               <div className="field-row">
-                <label className="field"><span>次回発売予定日（日付が遠い方が初期値）</span>
+                <label className="field"><span>次回発売予定日</span>
                   <input type="date" value={fields.nextReleaseDate ?? ''} onChange={(e) => setField('nextReleaseDate', e.target.value || null)} /></label>
                 <label className="field"><span>次回発売予定の巻数・巻名</span>
                   <input value={fields.nextReleaseVolume ?? ''} onChange={(e) => setField('nextReleaseVolume', nul(e.target.value))} /></label>

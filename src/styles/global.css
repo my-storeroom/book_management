@@ -326,3 +326,7 @@ button.danger-solid { background: var(--danger); border-color: var(--danger); co
 .result-title { overflow-wrap: anywhere; min-width: 0; }
 .result-ok { color: #1e6b3a; white-space: nowrap; }
 .result-ng { color: var(--danger); white-space: nowrap; }
+
+/* 項目名が2行になっても、横に並んだ入力欄の下端をそろえる */
+.field-row { align-items: flex-end; }
+.book-note { grid-column: 1 / -1; margin-top: 2px; padding: 4px 8px; border-left: 3px solid var(--line); background: #f7f9fb; font-size: 0.8125rem; color: var(--text-sub); white-space: pre-wrap; overflow-wrap: anywhere; }

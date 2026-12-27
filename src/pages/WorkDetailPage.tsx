@@ -5,6 +5,7 @@ import { OwnedCount } from '../components/OwnedCount';
 import { sortBooks, type BookSortBy } from '../domain/bookSort';
 import { countBooks } from '../domain/counts';
 import { formatDateJa, toDateString } from '../domain/date';
+import { nextReleaseText } from '../domain/status';
 import { trashWork } from '../domain/trash';
 import type { Book } from '../domain/types';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -120,7 +121,7 @@ export function WorkDetailPage() {
             <dt>出版社</dt><dd>{dash(work.publisher)}</dd>
             <dt>ステータス</dt><dd>{work.status}</dd>
             <dt>別名・検索キーワード</dt><dd>{dash(work.aliases?.split('|').join('、'))}</dd>
-            <dt>次回発売予定日</dt><dd>{formatDateJa(work.nextReleaseDate) ?? '発売日未定'}</dd>
+            <dt>次回発売予定日</dt><dd>{nextReleaseText(work)}</dd>
             <dt>次回発売予定の巻数・巻名</dt><dd>{dash(work.nextReleaseVolume)}</dd>
             <dt>発売情報メモ</dt><dd className="pre">{dash(work.releaseNote)}</dd>
             <dt>発売情報の確認日</dt><dd>{formatDateJa(work.releaseCheckedOn) ?? '-'}</dd>
@@ -156,6 +157,7 @@ export function WorkDetailPage() {
                     {formatDateJa(b.releaseDate) ?? '-'}
                     {b.releaseDate && b.releaseDate > today && <span className="badge-pre">発売前</span>}
                   </span>
+                  {b.note && <span className="book-note">メモ：{b.note}</span>}
                 </div>
                 <div className="book-actions">
                   <OwnToggle book={b} />

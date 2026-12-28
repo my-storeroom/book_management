@@ -77,6 +77,8 @@ export async function findSpreadsheets(name: string): Promise<SheetFileInfo[]> {
 export interface SheetProps {
   sheetId: number;
   title: string;
+  /** シートの行数（用意されている行の数） */
+  rowCount: number;
 }
 
 export async function createSpreadsheet(title: string, sheetTitles: string[]): Promise<string> {
@@ -93,10 +95,14 @@ export async function createSpreadsheet(title: string, sheetTitles: string[]): P
 }
 
 export async function getSheetProps(spreadsheetId: string): Promise<SheetProps[]> {
-  const res = await request<{ sheets: { properties: SheetProps }[] }>(
-    `${SHEETS}/${spreadsheetId}?fields=sheets.properties(sheetId,title)`,
+  const res = await request<{ sheets: { properties: { sheetId: number; title: string; gridProperties?: { rowCount?: number } } }[] }>(
+    `${SHEETS}/${spreadsheetId}?fields=sheets.properties(sheetId,title,gridProperties(rowCount))`,
   );
-  return res.sheets.map((s) => s.properties);
+  return res.sheets.map((s) => ({
+    sheetId: s.properties.sheetId,
+    title: s.properties.title,
+    rowCount: s.properties.gridProperties?.rowCount ?? 1000,
+  }));
 }
 
 export async function addSheets(spreadsheetId: string, titles: string[]): Promise<void> {
@@ -139,6 +145,14 @@ export async function appendValues(
     `${SHEETS}/${spreadsheetId}/values/${encodeURIComponent(range)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,
     { method: 'POST', body: JSON.stringify({ values }) },
   );
+}
+
+/** シートの行を、末尾に増やす（行数が足りなくなったとき） */
+export async function addRows(spreadsheetId: string, sheetId: number, length: number): Promise<void> {
+  await request(`${SHEETS}/${spreadsheetId}:batchUpdate`, {
+    method: 'POST',
+    body: JSON.stringify({ requests: [{ appendDimension: { sheetId, dimension: 'ROWS', length } }] }),
+  });
 }
 
 export interface DeleteRowsRequest {

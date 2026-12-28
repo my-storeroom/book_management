@@ -94,7 +94,8 @@ interface NewReleaseState {
   /** 作品ごとの、最後の確認の結果 */
   results: Record<string, CheckResult>;
 
-  run(manual: boolean): Promise<void>;
+  /** onlyIds を指定すると、その作品だけを（間隔にかかわらず）確認する */
+  run(manual: boolean, onlyIds?: readonly string[]): Promise<void>;
   add(isbn: string): void;
   addAll(): void;
   dismiss(isbn: string): void;
@@ -114,7 +115,7 @@ export const useNewReleases = create<NewReleaseState>()((set, get) => {
     message: null,
     results: read<Record<string, CheckResult>>(K_RESULTS, {}),
 
-    async run(manual) {
+    async run(manual, onlyIds) {
       const data = useDataStore.getState();
       if (data.phase !== 'ready' || data.recovery || get().running) return;
       // 自動の確認は、設定がONで、このアプリを見ていて、通信できるときだけ
@@ -125,9 +126,10 @@ export const useNewReleases = create<NewReleaseState>()((set, get) => {
       const checked = read<Record<string, string>>(K_CHECKED, {});
       const results = { ...get().results };
       const attempted = Object.fromEntries(Object.entries(results).map(([id, r]) => [id, r.at]));
-      const batch = pickCheckBatch(checkTargets(data.snapshot), checked, now, manual ? MANUAL_LIMIT : AUTO_LIMIT, manual, attempted);
+      const targets = checkTargets(data.snapshot).filter((w) => !onlyIds || onlyIds.includes(w.id));
+      const batch = pickCheckBatch(targets, checked, now, onlyIds ? targets.length : manual ? MANUAL_LIMIT : AUTO_LIMIT, manual, attempted);
       if (batch.length === 0) {
-        if (manual) set({ message: '確認する作品がありません（継続中・休載・休刊・不明の作品が対象です）。' });
+        if (manual) set({ message: onlyIds ? '確認する作品が選ばれていません。' : '確認する作品がありません（継続中・休載・休刊・不明の作品が対象です）。' });
         return;
       }
 

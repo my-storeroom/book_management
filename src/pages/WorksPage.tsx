@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { DebouncedInput } from '../components/DebouncedInput';
 import { Pagination } from '../components/Pagination';
 import { OwnedCount } from '../components/OwnedCount';
 import { toDateString } from '../domain/date';
 import { nextReleaseText } from '../domain/status';
+import { compileSearch } from '../domain/searchExpr';
 import { WORK_STATUSES } from '../domain/types';
 import {
   buildRows, filterRows, parseParams, sortRows, toSearchParams, totalPages,
@@ -46,14 +48,7 @@ export function WorksPage() {
     setSp(toSearchParams(next), { replace: patch.page === undefined });
   };
 
-  const [q, setQ] = useState(params.q);
-  useEffect(() => { setQ(params.q); }, [params.q]);
-  useEffect(() => {
-    if (q === params.q) return;
-    const t = setTimeout(() => update({ q }), 300);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q]);
+  const searchValid = useMemo(() => compileSearch(params.q).valid, [params.q]);
 
   // 作品一覧を、条件なしで開いたとき（メニューや初期画面から）は、前に使った条件を戻す（ブラウザを閉じるまで覚えている）
   const conditionsRestored = useRef(false);
@@ -93,17 +88,32 @@ export function WorksPage() {
       <h1 className="page-title">作品一覧</h1>
 
       <div className="list-controls">
-        <input
+        <DebouncedInput
           type="search"
           className="search-input"
           placeholder="作品タイトル・作者・出版社で検索"
           aria-label="検索"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
+          value={params.q}
+          onCommit={(v) => update({ q: v })}
         />
-        <details className="control-details" open={Boolean(hasFilter) || params.sort !== 'title' || params.dir !== 'asc'}>
+        {!searchValid && (
+          <p className="panel-error search-note">検索式を読み取れませんでした（括弧の対応など）。語を、すべて含む検索として探しています。</p>
+        )}
+        <details className="control-details" open={Boolean(hasFilter) || Boolean(params.ex || params.memo || params.xmemo) || params.sort !== 'title' || params.dir !== 'asc'}>
           <summary>並び替え・絞り込み</summary>
           <div className="control-grid">
+            <label className="field">
+              <span>除外する語（タイトル・作者・出版社など）</span>
+              <DebouncedInput type="search" value={params.ex} onCommit={(v) => update({ ex: v })} />
+            </label>
+            <label className="field">
+              <span>メモに含む語（作品メモ・発売情報メモ）</span>
+              <DebouncedInput type="search" value={params.memo} onCommit={(v) => update({ memo: v })} />
+            </label>
+            <label className="field">
+              <span>メモに含まれない語（除外）</span>
+              <DebouncedInput type="search" value={params.xmemo} onCommit={(v) => update({ xmemo: v })} />
+            </label>
             <label className="field">
               <span>並び替え</span>
               <select value={params.sort} onChange={(e) => update({ sort: e.target.value as SortKey })}>

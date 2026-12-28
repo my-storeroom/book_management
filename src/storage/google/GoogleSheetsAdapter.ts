@@ -8,6 +8,7 @@ import {
   ApiError,
   NetworkError,
   addSheets,
+  addRows,
   appendValues,
   batchGetValues,
   batchUpdateValues,
@@ -21,7 +22,7 @@ import {
   type SheetFileInfo,
 } from './api';
 import { AuthError, getAccessToken } from './auth';
-import { isBlankRow, planTableSave, type TablePlan } from './plan';
+import { isBlankRow, planTableSave, rowsToAdd, type TablePlan } from './plan';
 
 type Obj = Record<string, unknown>;
 
@@ -38,6 +39,8 @@ export class GoogleSheetsAdapter implements StorageAdapter {
   readonly kind = 'sheets' as const;
   private spreadsheetId: string | null = localStorage.getItem(SPREADSHEET_ID_KEY);
   private sheetIds: Map<string, number> | null = null;
+  /** シートごとの行数（足りなくなる前に、増やすために覚えておく） */
+  private rowCounts = new Map<string, number>();
 
   getTargetId(): string | null {
     return this.spreadsheetId;
@@ -107,6 +110,7 @@ export class GoogleSheetsAdapter implements StorageAdapter {
       props = await getSheetProps(id);
     }
     this.sheetIds = new Map(props.map((p) => [p.title, p.sheetId]));
+    this.rowCounts = new Map(props.map((p) => [p.title, p.rowCount]));
     return this.sheetIds;
   }
 
@@ -204,7 +208,17 @@ export class GoogleSheetsAdapter implements StorageAdapter {
     if (updates.length) await batchUpdateValues(id, updates);
 
     for (const [t, plan] of plans) {
-      if (plan.appends.length) await appendValues(id, a1(t, 'A:A'), plan.appends);
+      if (!plan.appends.length) continue;
+      // 行数が足りなくなりそうなときは、先に、シートの行を増やす
+      const title = SHEET_NAMES[t];
+      const sheetId = sheetIds.get(title);
+      const used = read.get(t)!.dataRows.length + 1; // 見出しを含む
+      const add = rowsToAdd(used, plan.appends.length, this.rowCounts.get(title) ?? 1000);
+      if (add > 0 && sheetId !== undefined) {
+        await addRows(id, sheetId, add);
+        this.rowCounts.set(title, (this.rowCounts.get(title) ?? 1000) + add);
+      }
+      await appendValues(id, a1(t, 'A:A'), plan.appends);
     }
 
     const deletes: DeleteRowsRequest[] = [];
@@ -217,7 +231,14 @@ export class GoogleSheetsAdapter implements StorageAdapter {
         });
       }
     }
-    if (deletes.length) await deleteRows(id, deletes);
+    if (deletes.length) {
+      await deleteRows(id, deletes);
+      for (const [t, plan] of plans) {
+        const title = SHEET_NAMES[t];
+        const n = this.rowCounts.get(title);
+        if (n !== undefined) this.rowCounts.set(title, n - plan.deleteRowNumbers.length); // 行を削除すると、シートの行数も減る
+      }
+    }
 
     // 競合は、行ごとの版数・内容の比較で検知するので、保存先の更新日時の確認はしない（通信量を減らす）
     return { ok: true, revision: baseRevision, remoteChanged: false };

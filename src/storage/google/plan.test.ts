@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ColumnDef } from '../../domain/rowMapper';
 import { BOOK_COLUMNS, SETTING_COLUMNS } from '../../domain/schema';
-import { planTableSave } from './plan';
+import { planTableSave, rowsToAdd } from './plan';
 
 const bookCols = BOOK_COLUMNS as unknown as readonly ColumnDef<Record<string, unknown>>[];
 const settingCols = SETTING_COLUMNS as unknown as readonly ColumnDef<Record<string, unknown>>[];
@@ -78,5 +78,16 @@ describe('planTableSave', () => {
     });
     expect(p.conflicts).toHaveLength(0);
     expect(p.updates[0].values).toEqual(['k', 'new', 't2']);
+  });
+});
+
+describe('rowsToAdd（行数が足りなくなったときの自動追加）', () => {
+  it('足りていれば、増やさない', () => {
+    expect(rowsToAdd(10, 5, 1000)).toBe(0);
+    expect(rowsToAdd(995, 5, 1000)).toBe(0); // ちょうど収まる
+  });
+  it('足りなければ、不足分＋余裕を増やす', () => {
+    expect(rowsToAdd(998, 5, 1000)).toBe(3 + 500);
+    expect(rowsToAdd(1000, 1, 1000, 100)).toBe(101);
   });
 });

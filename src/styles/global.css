@@ -177,8 +177,8 @@ textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; 
   .work-table { display: table; }
 }
 
-.pagination { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 16px 0; }
-.pagination button { padding: 6px 10px; min-width: 40px; }
+.pagination { display: flex; flex-wrap: nowrap; justify-content: center; gap: 4px; margin: 16px 0; }
+.pagination button { flex: 1 1 0; min-width: 0; max-width: 48px; padding: 8px 0; font-size: 0.9375rem; }
 .pagination .page-current { background: var(--accent); color: #fff; }
 
 /* 作品詳細 */
@@ -330,3 +330,17 @@ button.danger-solid { background: var(--danger); border-color: var(--danger); co
 /* 項目名が2行になっても、横に並んだ入力欄の下端をそろえる */
 .field-row { align-items: flex-end; }
 .book-note { grid-column: 1 / -1; margin-top: 2px; padding: 4px 8px; border-left: 3px solid var(--line); background: #f7f9fb; font-size: 0.8125rem; color: var(--text-sub); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* ページ移動：狭い画面では記号、広い画面では文字（折り返さない） */
+.pg-txt { display: none; }
+@media (min-width: 640px) {
+  .pagination { gap: 6px; }
+  .pagination button { flex: none; min-width: 40px; max-width: none; padding: 6px 10px; }
+  .pg-sym { display: none; }
+  .pg-txt { display: inline; }
+}
+.search-note { margin: 0 0 8px; font-size: 0.8125rem; }
+
+/* 新刊チェック：作品の選択 */
+.result-pick { display: flex; align-items: flex-start; gap: 8px; min-width: 0; flex: 1; }
+.result-pick input { width: auto; margin-top: 3px; }

@@ -83,6 +83,16 @@ export function SettingsPage() {
     const p2 = (n: number) => String(n).padStart(2, '0');
     return `${d.getMonth() + 1}/${d.getDate()} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
   };
+  // 新刊チェックで確認する作品を、選ぶ
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const targetWorks = checkTargets(s.snapshot);
+  const pickWhere = (pred: (id: string) => boolean) => setPicked(new Set(targetWorks.filter((w) => pred(w.id)).map((w) => w.id)));
+  const togglePicked = (id: string) =>
+    setPicked((cur) => { const n = new Set(cur); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const failed = (id: string) => {
+    const st = nr.results[id]?.status;
+    return st !== undefined && st !== 'none' && st !== 'found';
+  };
   const toggleSetting = (key: string, current: boolean) =>
     s.edit('settings', [{ key, value: current ? 'OFF' : 'ON', updatedAt: new Date().toISOString() }]);
   const [testResult, setTestResult] = useState<string | null>(null);
@@ -266,13 +276,28 @@ export function SettingsPage() {
           </div>
           {nr.message && <p className="panel-text">{nr.message}</p>}
           <details className="control-details">
-            <summary>作品ごとの確認の結果</summary>
+            <summary>作品を選んで確認／作品ごとの確認の結果</summary>
+            <p className="panel-text">チェックを入れた作品だけを、確認できます（前回の確認から間隔が空いていなくても、確認します）。</p>
+            <div className="button-row chip-row">
+              <button type="button" className="secondary" onClick={() => pickWhere(failed)}>失敗したものを選ぶ</button>
+              <button type="button" className="secondary" onClick={() => pickWhere((id) => !nr.results[id])}>未確認を選ぶ</button>
+              <button type="button" className="secondary" onClick={() => pickWhere(() => true)}>すべて選ぶ</button>
+              <button type="button" className="link-button" onClick={() => setPicked(new Set())}>選択を解除</button>
+            </div>
+            <div className="button-row">
+              <button type="button" disabled={nr.running || picked.size === 0} onClick={() => void nr.run(true, [...picked])}>
+                選んだ{picked.size}作品を確認
+              </button>
+            </div>
             <ul className="result-list">
-              {checkTargets(s.snapshot).map((w) => {
+              {targetWorks.map((w) => {
                 const r = nr.results[w.id];
                 return (
                   <li key={w.id}>
-                    <span className="result-title">{w.title}</span>
+                    <label className="result-pick">
+                      <input type="checkbox" checked={picked.has(w.id)} onChange={() => togglePicked(w.id)} />
+                      <span className="result-title">{w.title}</span>
+                    </label>
                     <span className={r && (r.status === 'none' || r.status === 'found') ? 'result-ok' : 'result-ng'}>
                       {r ? `${statusText[r.status]}${r.status === 'found' ? `（${r.found}件）` : ''}　${checkTime(r.at)}` : '未確認'}
                     </span>

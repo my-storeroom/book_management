@@ -29,6 +29,18 @@ export interface PlanInput {
   bases?: Readonly<Record<string, Obj | null>>;
 }
 
+/** 行の追加の余裕（足りなくなるたびに、少しずつ増やさないため、まとめて増やす） */
+export const ROW_MARGIN = 500;
+
+/**
+ * 追記の前に、シートの行数が足りるかを確かめ、足りなければ、増やす行数を返す（足りていれば 0）。
+ * usedRows：見出しを含む、使っている行数。appendCount：追記する行数。capacity：シートの行数。
+ */
+export function rowsToAdd(usedRows: number, appendCount: number, capacity: number, margin = ROW_MARGIN): number {
+  const needed = usedRows + appendCount;
+  return needed <= capacity ? 0 : needed - capacity + margin;
+}
+
 export function isBlankRow(cells: readonly Cell[]): boolean {
   return cells.every((c) => c === null || c === undefined || String(c) === '');
 }

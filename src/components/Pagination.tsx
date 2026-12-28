@@ -6,13 +6,23 @@ interface Props {
   onChange: (page: number) => void;
 }
 
+/** 先頭・前・次・最後尾は、狭い画面では記号、広い画面では文字で表示する（ページ番号が増えても、1行に収める） */
+function Nav({ symbol, text, label, disabled, onClick }: { symbol: string; text: string; label: string; disabled: boolean; onClick: () => void }) {
+  return (
+    <button type="button" className="secondary pg-nav" aria-label={label} title={label} disabled={disabled} onClick={onClick}>
+      <span className="pg-sym" aria-hidden="true">{symbol}</span>
+      <span className="pg-txt">{text}</span>
+    </button>
+  );
+}
+
 export function Pagination({ page, last, onChange }: Props) {
   if (last <= 1) return null;
   const nums = pageNumbers(page, last);
   return (
     <nav className="pagination" aria-label="ページ移動">
-      <button type="button" className="secondary" disabled={page <= 1} onClick={() => onChange(1)}>先頭</button>
-      <button type="button" className="secondary" disabled={page <= 1} onClick={() => onChange(page - 1)}>前</button>
+      <Nav symbol="«" text="先頭" label="先頭のページ" disabled={page <= 1} onClick={() => onChange(1)} />
+      <Nav symbol="‹" text="前" label="前のページ" disabled={page <= 1} onClick={() => onChange(page - 1)} />
       {nums.map((n) => (
         <button
           key={n}
@@ -24,8 +34,8 @@ export function Pagination({ page, last, onChange }: Props) {
           {n}
         </button>
       ))}
-      <button type="button" className="secondary" disabled={page >= last} onClick={() => onChange(page + 1)}>次</button>
-      <button type="button" className="secondary" disabled={page >= last} onClick={() => onChange(last)}>最後尾</button>
+      <Nav symbol="›" text="次" label="次のページ" disabled={page >= last} onClick={() => onChange(page + 1)} />
+      <Nav symbol="»" text="最後尾" label="最後のページ" disabled={page >= last} onClick={() => onChange(last)} />
     </nav>
   );
 }

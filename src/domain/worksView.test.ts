@@ -69,9 +69,31 @@ describe('worksView', () => {
     expect(ids(filterRows(rows, { ...DEFAULT_PARAMS, date: 'set', q: 'カタ' }))).toEqual(['c']);
   });
 
+  it('検索式（or・and・not:・括弧）が使える', () => {
+    const q = (s: string) => ids(filterRows(rows, { ...DEFAULT_PARAMS, q: s })).sort();
+    expect(q('かたかな or あいうえお')).toEqual(['b', 'c']);
+    expect(q('(かたかな or あいうえお) 出版b')).toEqual(['b']);
+    expect(q('not:かたかな')).toEqual(['a', 'b', 'd']);
+  });
+
+  it('除外：タイトル・作者・出版社などに当てはまる作品を除く。メモは別の欄で、含む・除くを指定する', () => {
+    const base = snap(
+      [work('a', '作品A', { author: '山田', note: '図書館で借りた' }), work('b', '作品B', { releaseNote: '特装版あり' }), work('c', '作品C')],
+      [],
+    );
+    const r = buildRows(base, '2026-12-16');
+    const f = (p: Partial<typeof DEFAULT_PARAMS>) => ids(filterRows(r, { ...DEFAULT_PARAMS, ...p })).sort();
+    expect(f({ ex: '山田' })).toEqual(['b', 'c']);
+    expect(f({ memo: '特装版' })).toEqual(['b']); // 発売情報メモも対象
+    expect(f({ memo: '借りた' })).toEqual(['a']); // 作品メモも対象
+    expect(f({ xmemo: '特装版 or 借りた' })).toEqual(['c']);
+    expect(f({ q: '特装版' })).toEqual([]); // 既存の検索欄は、メモを見ない
+    expect(f({ ex: '作品', memo: '借りた' })).toEqual([]);
+  });
+
   it('URLとの相互変換（初期値は含めない）', () => {
     expect(toSearchParams(DEFAULT_PARAMS).toString()).toBe('');
-    const p = { ...DEFAULT_PARAMS, q: 'あ', sort: 'owned' as const, dir: 'desc' as const, page: 3 };
+    const p = { ...DEFAULT_PARAMS, q: 'あ', ex: 'い', memo: 'う', xmemo: 'え', sort: 'owned' as const, dir: 'desc' as const, page: 3 };
     expect(parseParams(toSearchParams(p))).toEqual(p);
     expect(parseParams(new URLSearchParams('page=abc&sort=zzz')).page).toBe(1);
   });

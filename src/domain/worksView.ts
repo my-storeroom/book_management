@@ -1,4 +1,5 @@
 import { countBooks } from './counts';
+import { compileSearch, normalizeForSearch } from './searchExpr';
 import { hasNoSequel } from './status';
 import { toHiragana } from './titleMatch';
 import { workSortKey } from './workSort';
@@ -8,7 +9,14 @@ export type SortKey = 'title' | 'release' | 'author' | 'publisher' | 'owned';
 export type Dir = 'asc' | 'desc';
 
 export interface ListParams {
+  /** 検索（タイトル・作者・出版社・ふりがな・別名）。検索式（and・or・not:・括弧）が使える */
   q: string;
+  /** 除外：タイトル・作者・出版社・ふりがな・別名に、当てはまる作品を除く */
+  ex: string;
+  /** メモ検索：作品メモ・発売情報メモに、当てはまる作品だけ */
+  memo: string;
+  /** メモの除外：作品メモ・発売情報メモに、当てはまる作品を除く */
+  xmemo: string;
   sort: SortKey;
   dir: Dir;
   own: '' | 'unowned' | 'owned';
@@ -18,7 +26,7 @@ export interface ListParams {
 }
 
 export const DEFAULT_PARAMS: ListParams = {
-  q: '', sort: 'title', dir: 'asc', own: '', date: '', status: '', page: 1,
+  q: '', ex: '', memo: '', xmemo: '', sort: 'title', dir: 'asc', own: '', date: '', status: '', page: 1,
 };
 
 const SORT_KEYS: readonly SortKey[] = ['title', 'release', 'author', 'publisher', 'owned'];
@@ -31,6 +39,9 @@ export function parseParams(sp: URLSearchParams): ListParams {
   const page = Number.parseInt(sp.get('page') ?? '1', 10);
   return {
     q: sp.get('q') ?? '',
+    ex: sp.get('ex') ?? '',
+    memo: sp.get('memo') ?? '',
+    xmemo: sp.get('xmemo') ?? '',
     sort: sort && SORT_KEYS.includes(sort) ? sort : DEFAULT_PARAMS.sort,
     dir: sp.get('dir') === 'desc' ? 'desc' : 'asc',
     own: own === 'unowned' || own === 'owned' ? own : '',
@@ -44,6 +55,9 @@ export function parseParams(sp: URLSearchParams): ListParams {
 export function toSearchParams(p: ListParams): URLSearchParams {
   const sp = new URLSearchParams();
   if (p.q) sp.set('q', p.q);
+  if (p.ex) sp.set('ex', p.ex);
+  if (p.memo) sp.set('memo', p.memo);
+  if (p.xmemo) sp.set('xmemo', p.xmemo);
   if (p.sort !== DEFAULT_PARAMS.sort) sp.set('sort', p.sort);
   if (p.dir !== DEFAULT_PARAMS.dir) sp.set('dir', p.dir);
   if (p.own) sp.set('own', p.own);
@@ -65,6 +79,8 @@ export interface WorkRow {
   /** 発売予定日順の並びのグループ：1 日付あり / 2 日付未定（次回の巻数やメモあり）/ 3 予定なし / 4 完結 */
   group: 1 | 2 | 3 | 4;
   searchText: string;
+  /** 作品メモ・発売情報メモ（メモの検索用） */
+  memoText: string;
   titleKey: string;
 }
 
@@ -96,15 +112,22 @@ export function buildRows(snapshot: Snapshot, today: string): WorkRow[] {
       return {
         work, owned: c.owned, ownedAll, total: c.total, unowned: c.unowned, nextDate, group,
         searchText: norm([work.title, work.titleKana, work.author, work.publisher, work.aliases].filter(Boolean).join(' ')),
+        memoText: normalizeForSearch([work.note, work.releaseNote].filter(Boolean).join('\n')),
         titleKey: workSortKey(work),
       };
     });
 }
 
 export function filterRows(rows: readonly WorkRow[], p: ListParams): WorkRow[] {
-  const terms = norm(p.q).split(/\s+/).filter(Boolean);
+  const q = compileSearch(p.q);
+  const ex = compileSearch(p.ex);
+  const memo = compileSearch(p.memo);
+  const xmemo = compileSearch(p.xmemo);
   return rows.filter((r) => {
-    if (terms.some((t) => !r.searchText.includes(t))) return false;
+    if (!q.empty && !q.matcher(r.searchText)) return false;
+    if (!ex.empty && ex.matcher(r.searchText)) return false;
+    if (!memo.empty && !memo.matcher(r.memoText)) return false;
+    if (!xmemo.empty && xmemo.matcher(r.memoText)) return false;
     if (p.own === 'unowned' && r.unowned <= 0) return false;
     if (p.own === 'owned' && r.owned <= 0) return false;
     if (p.date === 'set' && !r.nextDate) return false;
